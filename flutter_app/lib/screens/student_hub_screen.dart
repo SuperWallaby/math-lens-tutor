@@ -1,19 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../layout/tablet_layout.dart';
 import '../models/app_models.dart';
 import '../services/api_client.dart';
 import '../services/oauth_service.dart';
 import '../theme/app_design_system.dart';
-import '../utils/problem_image_picker.dart';
 import '../utils/network_thumbnail_cache.dart';
 import '../widgets/app_card.dart';
 import '../widgets/glass.dart';
 import '../widgets/learning_profile_widgets.dart';
 import '../widgets/skeleton_box.dart';
 import '../widgets/skeleton_lines.dart';
-import '../dev/design_review_data.dart';
 import 'analysis_screen.dart';
 import 'practice_screen.dart';
 import 'signup_screen.dart';
@@ -99,64 +96,6 @@ class StudentHubScreenState extends State<StudentHubScreen> {
   }
 
   void _refreshAfterLearning() => _reload(forceRefresh: true);
-
-  Future<void> _openPinAnalysis() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => AnalysisScreen(
-          apiClient: widget.apiClient,
-          result: designReviewAnalyzeResultWeak(),
-          matchPinPreview: true,
-        ),
-      ),
-    );
-  }
-
-  Future<void> _captureAndAnalyze() async {
-    if (widget.matchPinPreview) {
-      await _openPinAnalysis();
-      return;
-    }
-    final picked = await pickProblemImage(
-      source: primaryProblemImageSource,
-      context: context,
-    );
-    if (picked == null || !mounted) return;
-
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => AnalysisScreen(
-          apiClient: widget.apiClient,
-          imageBytes: picked.bytes,
-          uploadFilename: picked.filename,
-        ),
-      ),
-    );
-    _refreshAfterLearning();
-  }
-
-  Future<void> _openGalleryAndAnalyze() async {
-    if (widget.matchPinPreview) {
-      await _openPinAnalysis();
-      return;
-    }
-    final picked = await pickProblemImage(
-      source: ImageSource.gallery,
-      context: context,
-    );
-    if (picked == null || !mounted) return;
-
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => AnalysisScreen(
-          apiClient: widget.apiClient,
-          imageBytes: picked.bytes,
-          uploadFilename: picked.filename,
-        ),
-      ),
-    );
-    _refreshAfterLearning();
-  }
 
   Future<void> _openSignup() async {
     await Navigator.of(context).push(
@@ -254,18 +193,13 @@ class StudentHubScreenState extends State<StudentHubScreen> {
 
           final data = snapshot.data!;
           if (!data.hasHistory) {
-            return _FirstTimeHome(
-              onCapture: _captureAndAnalyze,
-              onPickGallery: _openGalleryAndAnalyze,
-            );
+            return const _FirstTimeHome();
           }
 
           return _ReturningHome(
             data: data,
             isGuest: isGuest,
             apiBaseUrl: widget.apiClient.baseUrl,
-            onCapture: _captureAndAnalyze,
-            onPickGallery: _openGalleryAndAnalyze,
             onSignup: _openSignup,
             onOpenSubmission: _openSubmission,
             onOpenMission: _openMission,
@@ -278,18 +212,15 @@ class StudentHubScreenState extends State<StudentHubScreen> {
 }
 
 class _FirstTimeHome extends StatelessWidget {
-  const _FirstTimeHome({required this.onCapture, required this.onPickGallery});
-
-  final VoidCallback onCapture;
-  final VoidCallback onPickGallery;
+  const _FirstTimeHome();
 
   @override
   Widget build(BuildContext context) {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: TabletLayout.pagePadding(context),
-      children: [
-        const Text(
+      children: const [
+        Text(
           '우열',
           style: TextStyle(
             fontWeight: FontWeight.w900,
@@ -298,14 +229,19 @@ class _FirstTimeHome extends StatelessWidget {
             height: 1.1,
           ),
         ),
-        const SizedBox(height: AppSpacing.sm),
-        const TagChip('중1 맞춤'),
-        const SizedBox(height: AppSpacing.xl),
-        _NewProblemCard(
-          onCapture: onCapture,
-          onPickGallery: onPickGallery,
+        SizedBox(height: AppSpacing.sm),
+        TagChip('중1 맞춤'),
+        SizedBox(height: AppSpacing.xl),
+        Text(
+          '새 문제는 아래 업로드에서 올려 주세요.',
+          style: TextStyle(
+            color: AppColors.textSub,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            height: 1.4,
+          ),
         ),
-        const SizedBox(height: AppSpacing.xxl),
+        SizedBox(height: AppSpacing.xxl),
       ],
     );
   }
@@ -316,8 +252,6 @@ class _ReturningHome extends StatelessWidget {
     required this.data,
     required this.isGuest,
     required this.apiBaseUrl,
-    required this.onCapture,
-    required this.onPickGallery,
     required this.onSignup,
     required this.onOpenSubmission,
     required this.onOpenMission,
@@ -327,8 +261,6 @@ class _ReturningHome extends StatelessWidget {
   final _HubData data;
   final bool isGuest;
   final String apiBaseUrl;
-  final VoidCallback onCapture;
-  final VoidCallback onPickGallery;
   final VoidCallback onSignup;
   final ValueChanged<SubmissionSummary> onOpenSubmission;
   final ValueChanged<TodayMission> onOpenMission;
@@ -407,12 +339,6 @@ class _ReturningHome extends StatelessWidget {
                 : '이어서 훈련하기',
           ),
         ],
-        const SizedBox(height: AppSpacing.lg),
-        _NewProblemCard(
-          onCapture: onCapture,
-          onPickGallery: onPickGallery,
-          matchPinPreview: matchPinPreview,
-        ),
         if (!matchPinPreview && isGuest) ...[
           const SizedBox(height: AppSpacing.lg),
           _GuestSaveBanner(onSignup: onSignup),
@@ -431,59 +357,6 @@ class _ReturningHome extends StatelessWidget {
           ],
         ],
         const SizedBox(height: AppSpacing.xxl),
-      ],
-    );
-  }
-}
-
-class _NewProblemCard extends StatelessWidget {
-  const _NewProblemCard({
-    required this.onCapture,
-    required this.onPickGallery,
-    this.matchPinPreview = false,
-  });
-
-  final VoidCallback onCapture;
-  final VoidCallback onPickGallery;
-  final bool matchPinPreview;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (!matchPinPreview) ...[
-          const Text(
-            '새 문제',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              height: 1.2,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-        ],
-        if (supportsProblemImageCamera) ...[
-          GlassButton(
-            onPressed: onCapture,
-            icon: Icons.photo_camera_outlined,
-            label: '촬영하기',
-          ),
-          if (!matchPinPreview) ...[
-            const SizedBox(height: AppSpacing.sm),
-            GlassButton(
-              onPressed: onPickGallery,
-              icon: Icons.image_outlined,
-              label: '앨범에서 고르기',
-              primary: false,
-            ),
-          ],
-        ] else
-          GlassButton(
-            onPressed: onPickGallery,
-            icon: problemImageGalleryIcon,
-            label: matchPinPreview ? '촬영하기' : '새 문제 등록',
-          ),
       ],
     );
   }
