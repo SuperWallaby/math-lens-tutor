@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -66,6 +67,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   AnalyzeResult? _finalResult;
   String? _error;
   bool _running = false;
+  final List<({String excerpt, String question, List<String> options})>
+      _pendingMarks = [];
+  final Map<int, String> _markPicks = {};
+  Completer<List<({String excerpt, String chosen})>>? _markGate;
 
   @override
   void initState() {
@@ -82,6 +87,15 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       _running = true;
       WidgetsBinding.instance.addPostFrameCallback((_) => _startStreamingAnalyze());
     }
+  }
+
+  @override
+  void dispose() {
+    final gate = _markGate;
+    if (gate != null && !gate.isCompleted) {
+      gate.complete(const []);
+    }
+    super.dispose();
   }
 
   String? _resolveSubmissionImageUrl() {
@@ -178,6 +192,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           if (!mounted) return;
           setState(() => _applyStreamEvent(event));
         },
+        confirmUncertainMarks: _confirmUncertainMarks,
       );
       if (!mounted) return;
       final prefs = await getAppPrefs();
@@ -195,6 +210,48 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         _error = e.toString();
       });
     }
+  }
+
+  Future<List<({String excerpt, String chosen})>> _confirmUncertainMarks(
+    List<({String excerpt, String question, List<String> options})> marks,
+  ) {
+    final gate = Completer<List<({String excerpt, String chosen})>>();
+    _markGate = gate;
+    if (mounted) {
+      setState(() {
+        _pendingMarks
+          ..clear()
+          ..addAll(marks);
+        _markPicks.clear();
+      });
+    }
+    return gate.future;
+  }
+
+  void _finishUncertainMarks({required bool keepOriginal}) {
+    final gate = _markGate;
+    if (gate == null || gate.isCompleted) return;
+    gate.complete([
+      for (var i = 0; i < _pendingMarks.length; i++)
+        (
+          excerpt: _pendingMarks[i].excerpt,
+          chosen: keepOriginal
+              ? _pendingMarks[i].excerpt
+              : (_markPicks[i] ?? _pendingMarks[i].excerpt),
+        ),
+    ]);
+    setState(() {
+      _pendingMarks.clear();
+      _markPicks.clear();
+    });
+  }
+
+  String _headline(String summary) {
+    final text = summary.trim();
+    if (text.isEmpty) return '오답 원인을 정리했어요';
+    final first = text.split(RegExp(r'(?<=[.!?。])\s+')).first.trim();
+    if (first.length <= 72) return first;
+    return '${first.substring(0, 72)}…';
   }
 
   @override
@@ -266,6 +323,21 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             child: ListView(
               padding: TabletLayout.pagePadding(context),
               children: [
+              if (_pendingMarks.isNotEmpty) ...[
+                _HandwritingCheckCard(
+                  marks: _pendingMarks,
+                  picks: _markPicks,
+                  onPick: (index, option) {
+                    setState(() => _markPicks[index] = option);
+                  },
+                  canContinue: _pendingMarks.asMap().entries.every(
+                        (entry) => (_markPicks[entry.key] ?? '').isNotEmpty,
+                      ),
+                  onContinue: () => _finishUncertainMarks(keepOriginal: false),
+                  onSkip: () => _finishUncertainMarks(keepOriginal: true),
+                ),
+                const SizedBox(height: 16),
+              ],
               if (tutorReady && analysis != null) ...[
                 Text(
                   '분석 완료',
@@ -279,7 +351,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 const SizedBox(height: 10),
                 Text(
                   analysis.errorSummary.trim().isNotEmpty
-                      ? analysis.errorSummary
+                      ? _headline(analysis.errorSummary)
                       : '오답 원인을 정리했어요',
                   textAlign: TextAlign.center,
                   style: TextStyle(
@@ -797,6 +869,78 @@ class _SubmittedSolutionImage extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: child,
+    );
+  }
+}
+
+class _HandwritingCheckCard extends StatelessWidget {
+  const _HandwritingCheckCard({
+    required this.marks,
+    required this.picks,
+    required this.onPick,
+    required this.canContinue,
+    required this.onContinue,
+    required this.onSkip,
+  });
+
+  final List<({String excerpt, String question, List<String> options})> marks;
+  final Map<int, String> picks;
+  final void Function(int index, String option) onPick;
+  final bool canContinue;
+  final VoidCallback onContinue;
+  final VoidCallback onSkip;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            '이 글씨가 맞나요?',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: AppColors.text,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            '애매한 숫자나 기호만 확인하면, 그다음 오답 원인을 말해요.',
+            style: TextStyle(color: AppColors.textSub, height: 1.4),
+          ),
+          const SizedBox(height: 14),
+          for (var i = 0; i < marks.length; i++) ...[
+            Text(
+              marks[i].question,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final option in marks[i].options)
+                  ChoiceChip(
+                    label: Text(option),
+                    selected: picks[i] == option,
+                    onSelected: (_) => onPick(i, option),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+          ],
+          FilledButton(
+            onPressed: canContinue ? onContinue : null,
+            child: const Text('이 글자로 분석하기'),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: onSkip,
+            child: const Text('그대로 분석하기'),
+          ),
+        ],
+      ),
     );
   }
 }

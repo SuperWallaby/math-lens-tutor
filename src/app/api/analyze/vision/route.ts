@@ -72,6 +72,7 @@ export async function POST(request: Request) {
         solutionSteps: sampleAnalysis.solutionSteps,
         imageClarityScore: 1,
         extractionConfidence: 1,
+        uncertainMarks: [],
       };
       return NextResponse.json({
         submissionId,

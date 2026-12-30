@@ -89,16 +89,34 @@ export async function POST(request: Request) {
       });
     } else {
       const submission = await getSubmission(submissionId);
-      if (!submission) {
+      const user = await findUserById(userId);
+      const fallbackConcept = String(body.fallbackConcept ?? "").trim();
+      const fallbackPrompt = String(body.fallbackPrompt ?? "").trim();
+      const analysis =
+        submission?.analysis ??
+        (fallbackConcept && fallbackPrompt
+          ? {
+              problemText: fallbackPrompt.slice(0, 800),
+              extractedStudentAnswer: "",
+              inferredCorrectAnswer: String(body.fallbackAnswer ?? "").slice(0, 200),
+              confidence: 0.5,
+              solutionSteps: [],
+              referenceSolutionSteps: [],
+              errorSummary: "",
+              weakConcepts: [fallbackConcept.slice(0, 40)],
+              recommendedFocus: [fallbackConcept.slice(0, 40)],
+              imageQualityWarning: false,
+            }
+          : null);
+      if (!analysis) {
         return NextResponse.json(
           { error: "원본 분석을 찾을 수 없습니다." },
           { status: 404 },
         );
       }
-      const user = await findUserById(userId);
       problemSet = await resolvePracticeProblemSet({
         userId,
-        analysis: submission.analysis,
+        analysis,
         submissionId,
         problemSetId,
         grade: user?.grade,

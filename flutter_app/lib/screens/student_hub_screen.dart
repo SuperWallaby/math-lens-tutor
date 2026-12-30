@@ -193,7 +193,7 @@ class StudentHubScreenState extends State<StudentHubScreen> {
 
           final data = snapshot.data!;
           if (!data.hasHistory) {
-            return const _FirstTimeHome();
+            return _FirstTimeHome(profile: data.profile);
           }
 
           return _ReturningHome(
@@ -212,15 +212,18 @@ class StudentHubScreenState extends State<StudentHubScreen> {
 }
 
 class _FirstTimeHome extends StatelessWidget {
-  const _FirstTimeHome();
+  const _FirstTimeHome({required this.profile});
+
+  final LearningProfile profile;
 
   @override
   Widget build(BuildContext context) {
+    final grade = profile.grade.trim().isEmpty ? '중1' : profile.grade.trim();
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: TabletLayout.pagePadding(context),
-      children: const [
-        Text(
+      children: [
+        const Text(
           '우열',
           style: TextStyle(
             fontWeight: FontWeight.w900,
@@ -229,19 +232,20 @@ class _FirstTimeHome extends StatelessWidget {
             height: 1.1,
           ),
         ),
-        SizedBox(height: AppSpacing.sm),
-        TagChip('중1 맞춤'),
-        SizedBox(height: AppSpacing.xl),
-        Text(
-          '새 문제는 아래 업로드에서 올려 주세요.',
+        const SizedBox(height: AppSpacing.sm),
+        TagChip('$grade 맞춤'),
+        const SizedBox(height: AppSpacing.xl),
+        const Text(
+          '카테고리별 지금 상태',
           style: TextStyle(
             color: AppColors.textSub,
-            fontSize: 16,
+            fontSize: 13,
             fontWeight: FontWeight.w700,
-            height: 1.4,
           ),
         ),
-        SizedBox(height: AppSpacing.xxl),
+        const SizedBox(height: AppSpacing.md),
+        _CategoryStatusSlides(units: profile.curriculumUnits),
+        const SizedBox(height: AppSpacing.xxl),
       ],
     );
   }
@@ -297,6 +301,17 @@ class _ReturningHome extends StatelessWidget {
           TagChip('$grade 맞춤'),
           const SizedBox(height: AppSpacing.lg),
         ],
+        const Text(
+          '카테고리별 지금 상태',
+          style: TextStyle(
+            color: AppColors.textSub,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        _CategoryStatusSlides(units: data.profile.curriculumUnits),
+        const SizedBox(height: AppSpacing.xl),
         const Text(
           '오늘 어떤문제를 풀어볼까요?',
           style: TextStyle(
@@ -705,6 +720,231 @@ class _HubLoadingSkeleton extends StatelessWidget {
           if (i == 0) const SizedBox(height: AppSpacing.sm),
         ],
       ],
+    );
+  }
+}
+
+class _SectionGroup {
+  const _SectionGroup({required this.section, required this.units});
+
+  final String section;
+  final List<CurriculumUnitProgress> units;
+}
+
+List<_SectionGroup> _groupUnits(List<CurriculumUnitProgress> units) {
+  final groups = <_SectionGroup>[];
+  for (final unit in units) {
+    final section = unit.section.trim().isEmpty ? '단원' : unit.section.trim();
+    if (groups.isEmpty || groups.last.section != section) {
+      groups.add(_SectionGroup(section: section, units: [unit]));
+    } else {
+      groups.last.units.add(unit);
+    }
+  }
+  return groups;
+}
+
+String _unitStatusLabel(String status) {
+  return switch (status) {
+    'done' => '완료',
+    'weak' => '취약',
+    'learning' => '학습 중',
+    _ => '시작 전',
+  };
+}
+
+Color _unitStatusColor(String status) {
+  return switch (status) {
+    'done' => AppColors.success,
+    'weak' => AppColors.accent,
+    'learning' => AppColors.primaryDark,
+    _ => AppColors.textMuted,
+  };
+}
+
+Color _unitStatusFill(String status) {
+  return switch (status) {
+    'done' => const Color(0xFFE8F9EC),
+    'weak' => const Color(0xFFFFF1E0),
+    'learning' => const Color(0xFFE7F1FA),
+    _ => const Color(0xFFECEFF3),
+  };
+}
+
+class _CategoryStatusSlides extends StatefulWidget {
+  const _CategoryStatusSlides({required this.units});
+
+  final List<CurriculumUnitProgress> units;
+
+  @override
+  State<_CategoryStatusSlides> createState() => _CategoryStatusSlidesState();
+}
+
+class _CategoryStatusSlidesState extends State<_CategoryStatusSlides> {
+  late final PageController _controller;
+  int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = PageController();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final groups = _groupUnits(widget.units);
+    if (groups.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final maxUnits = groups.fold<int>(
+      1,
+      (max, group) => group.units.length > max ? group.units.length : max,
+    );
+    final cardHeight = 72.0 + maxUnits * 88.0;
+
+    return Column(
+      children: [
+        SizedBox(
+          height: cardHeight,
+          child: PageView.builder(
+            controller: _controller,
+            itemCount: groups.length,
+            onPageChanged: (index) => setState(() => _index = index),
+            itemBuilder: (context, index) {
+              final group = groups[index];
+              return GlassPanel(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                borderRadius: BorderRadius.circular(22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            group.section,
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -0.4,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          '${group.units.length}단원',
+                          style: const TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    for (final unit in group.units) _UnitStatusRow(unit: unit),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < groups.length; i++)
+              GestureDetector(
+                onTap: () => _controller.animateToPage(
+                  i,
+                  duration: const Duration(milliseconds: 280),
+                  curve: Curves.easeOut,
+                ),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: i == _index ? 18 : 7,
+                  height: 7,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  decoration: BoxDecoration(
+                    color: i == _index ? AppColors.primaryDark : const Color(0xFFD0D7E0),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _UnitStatusRow extends StatelessWidget {
+  const _UnitStatusRow({required this.unit});
+
+  final CurriculumUnitProgress unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = unit.status;
+    final percent = unit.percent.clamp(0, 100);
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  unit.name,
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: _unitStatusFill(status),
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                ),
+                child: Text(
+                  _unitStatusLabel(status),
+                  style: TextStyle(
+                    color: _unitStatusColor(status),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              value: percent / 100,
+              minHeight: 6,
+              backgroundColor: const Color(0xFFE6EBF0),
+              color: _unitStatusColor(status),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '$percent%',
+            style: const TextStyle(
+              color: AppColors.textSub,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

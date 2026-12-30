@@ -73,6 +73,18 @@ export const visionSolutionExtractionSchema = z.object({
   imageClarityScore: z.number().min(0).max(1),
   /** 추출에 대한 확신도(가독성·완결성 포함) */
   extractionConfidence: z.number().min(0).max(1),
+  /** 읽기 애매한 기호. 학생 확인 전 오답 단정에 쓰지 않는다. */
+  uncertainMarks: z
+    .array(
+      z.object({
+        excerpt: z.string().trim().min(1).max(80),
+        question: z.string().trim().min(1).max(80),
+        options: z.array(z.string().trim().min(1).max(24)).min(2).max(4),
+      }),
+    )
+    .max(2)
+    .optional()
+    .default([]),
 });
 //** 1212 */
 

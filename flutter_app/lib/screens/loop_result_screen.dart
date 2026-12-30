@@ -10,6 +10,7 @@ import '../widgets/hero_icon_3d.dart';
 import '../widgets/learning_profile_widgets.dart';
 import '../widgets/mixed_math_text.dart';
 import 'practice_screen.dart';
+import 'stuck_help_screen.dart';
 import '../theme/app_design_system.dart';
 
 class LoopResultScreen extends StatefulWidget {
@@ -58,6 +59,11 @@ class _LoopResultScreenState extends State<LoopResultScreen> {
 
   List<_ProblemResult> get _correctResults =>
       _allResults.where((r) => r.attempt.isCorrect).toList();
+
+  _RepeatedStuck? get _repeatedStuck => _findRepeatedStuck(
+        submissionId: widget.problemSet.submissionId,
+        wrongs: _wrongResults,
+      );
 
   String? get _confusionInsight => buildPracticeConfusionInsight(
         wrongConcepts: _wrongResults
@@ -121,9 +127,17 @@ class _LoopResultScreenState extends State<LoopResultScreen> {
     });
 
     try {
+      final seed = widget.problemSet.problems.isEmpty
+          ? null
+          : widget.problemSet.problems.first;
       final newSet = await widget.apiClient.retryPractice(
         submissionId: widget.problemSet.submissionId,
         previousSetId: widget.problemSet.id,
+        fallbackConcept: seed == null
+            ? null
+            : primaryConceptTag(seed.conceptTags),
+        fallbackPrompt: seed?.prompt,
+        fallbackAnswer: seed?.correctAnswer,
       );
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(
@@ -141,6 +155,26 @@ class _LoopResultScreenState extends State<LoopResultScreen> {
     } finally {
       if (mounted) setState(() => _retryLoading = false);
     }
+  }
+
+  void _openStuckHelp(_RepeatedStuck stuck) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => StuckHelpScreen(
+          apiClient: widget.apiClient,
+          concept: stuck.concept,
+          wrongs: [
+            for (final item in stuck.wrongs)
+              StuckWrongInput(
+                title: item.problem.title,
+                prompt: item.problem.prompt,
+                studentAnswer: item.attempt.answer,
+                feedback: item.attempt.feedback,
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _openProblemReviewSheet(_ProblemResult item) {
@@ -208,6 +242,7 @@ class _LoopResultScreenState extends State<LoopResultScreen> {
   @override
   Widget build(BuildContext context) {
     final insight = _confusionInsight;
+    final stuck = _repeatedStuck;
     final presentation = _resultPresentation();
     final wide = TabletLayout.isWideTablet(context);
 
@@ -229,6 +264,13 @@ class _LoopResultScreenState extends State<LoopResultScreen> {
                 presentation: presentation,
                 wide: wide,
               ),
+              if (stuck != null) ...[
+                const SizedBox(height: AppSpacing.md),
+                _StuckHelpCard(
+                  concept: stuck.concept,
+                  onHelp: () => _openStuckHelp(stuck),
+                ),
+              ],
               if (insight != null) ...[
                 const SectionLabel('AI 피드백'),
                 _AiFeedbackCard(message: insight),
@@ -482,25 +524,18 @@ class _ProblemResultCard extends StatelessWidget {
 
     return AppCard(
       padding: EdgeInsets.zero,
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              width: 3,
-              decoration: BoxDecoration(
-                color: statusColor,
-                borderRadius: const BorderRadius.horizontal(
-                  left: Radius.circular(AppRadii.md),
-                ),
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            left: BorderSide(color: statusColor, width: 3),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
                     Row(
                       children: [
                         _CompactResultLabel(isCorrect: ok),
@@ -555,9 +590,6 @@ class _ProblemResultCard extends StatelessWidget {
                 ),
               ),
             ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -851,14 +883,117 @@ class _AnswerLine extends StatelessWidget {
   }
 }
 
+class _RepeatedStuck {
+  const _RepeatedStuck({required this.concept, required this.wrongs});
+
+  final String concept;
+  final List<_ProblemResult> wrongs;
+}
+
+/// 올린 문제의 유사 훈련에서, 같은 개념이 두 번 이상 틀렸을 때만.
+_RepeatedStuck? _findRepeatedStuck({
+  required String submissionId,
+  required List<_ProblemResult> wrongs,
+}) {
+  if (submissionId.isEmpty ||
+      submissionId.startsWith('unit:') ||
+      submissionId.startsWith('feed:')) {
+    return null;
+  }
+
+  final grouped = <String, List<_ProblemResult>>{};
+  for (final item in wrongs) {
+    final tag = primaryConceptTag(item.problem.conceptTags);
+    if (tag == null) continue;
+    grouped.putIfAbsent(tag, () => []).add(item);
+  }
+
+  String? concept;
+  var count = 0;
+  for (final entry in grouped.entries) {
+    if (entry.value.length > count) {
+      concept = entry.key;
+      count = entry.value.length;
+    }
+  }
+  if (concept == null || count < 2) return null;
+  return _RepeatedStuck(concept: concept, wrongs: grouped[concept]!);
+}
+
+class _StuckHelpCard extends StatelessWidget {
+  const _StuckHelpCard({required this.concept, required this.onHelp});
+
+  final String concept;
+  final VoidCallback onHelp;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: AppColors.accent.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+            ),
+            child: Text(
+              concept,
+              style: const TextStyle(
+                color: AppColors.accent,
+                fontWeight: FontWeight.w800,
+                fontSize: 12,
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          const Text(
+            '또 막혔어요',
+            style: TextStyle(
+              color: AppColors.text,
+              fontSize: 18,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          const Text(
+            '비슷한 문제도 같은 데서 틀렸어요.',
+            style: TextStyle(
+              color: AppColors.textSub,
+              height: 1.45,
+              fontSize: 14,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: onHelp,
+              style: AppButtonStyles.filled(
+                backgroundColor: AppColors.primaryDark,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('도움 받기'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// 틀린/맞힌 개념 태그로 간단 피드백 문장 생성
 String? buildPracticeConfusionInsight({
   required List<String> wrongConcepts,
   required List<String> correctConcepts,
 }) {
   final wrong = wrongConcepts.toSet().where((s) => s.trim().isNotEmpty).toList();
-  final correct =
-      correctConcepts.toSet().where((s) => s.trim().isNotEmpty).toList();
+  final correct = correctConcepts
+      .toSet()
+      .where((s) => s.trim().isNotEmpty && !wrong.contains(s))
+      .toList();
 
   if (wrong.isEmpty && correct.isEmpty) return null;
 

@@ -185,6 +185,10 @@ class _UploadScreenState extends State<UploadScreen> {
             ),
             const SizedBox(height: 16),
           ],
+          const _PhotoTip(text: '내가 쓴 풀이가 보이게'),
+          const _PhotoTip(text: '밝게'),
+          const _PhotoTip(text: '흔들리지 않게'),
+          const SizedBox(height: 12),
           Text(
               supportsProblemImageCamera
                   ? '풀이 과정과 선택 답안이 보이도록 사진을 찍거나 앨범에서 선택하세요.'
@@ -209,7 +213,7 @@ class _UploadScreenState extends State<UploadScreen> {
             FilledButton.icon(
               onPressed: _imageBytes == null ? null : _onPrimaryButton,
               icon: const Icon(Icons.auto_awesome_rounded),
-              label: const Text('분석하고 유사 문제 생성'),
+              label: const Text('분석하기'),
             ),
             if (_error != null) ...[
               const SizedBox(height: 14),
@@ -348,6 +352,26 @@ class _UploadScreenState extends State<UploadScreen> {
         },
         onDragDone: _onDropDone,
         child: preview,
+      ),
+    );
+  }
+}
+
+class _PhotoTip extends StatelessWidget {
+  const _PhotoTip({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          const Icon(Icons.check_rounded, size: 16, color: AppColors.primary),
+          const SizedBox(width: 6),
+          Text(text, style: const TextStyle(color: AppColors.textSub)),
+        ],
       ),
     );
   }

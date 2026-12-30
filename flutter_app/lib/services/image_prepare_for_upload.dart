@@ -23,12 +23,14 @@ class _PrepareImageArgs {
     required this.filename,
     required this.maxSide,
     required this.jpegQuality,
+    required this.boostHandwriting,
   });
 
   final Uint8List raw;
   final String filename;
   final int maxSide;
   final int jpegQuality;
+  final bool boostHandwriting;
 }
 
 PreparedAnalyzeImage _prepareImageBytesIsolate(_PrepareImageArgs args) {
@@ -37,6 +39,7 @@ PreparedAnalyzeImage _prepareImageBytesIsolate(_PrepareImageArgs args) {
     args.filename,
     maxSide: args.maxSide,
     jpegQuality: args.jpegQuality,
+    boostHandwriting: args.boostHandwriting,
   );
 }
 
@@ -45,6 +48,7 @@ PreparedAnalyzeImage prepareImageBytesForAnalyzeUpload(
   String filename, {
   int? maxSide,
   int? jpegQuality,
+  bool boostHandwriting = true,
 }) {
   final side = maxSide ?? (_aggressiveMobileCompress ? 1024 : 1200);
   final quality = jpegQuality ?? (_aggressiveMobileCompress ? 85 : 88);
@@ -70,7 +74,10 @@ PreparedAnalyzeImage prepareImageBytesForAnalyzeUpload(
     }
   }
 
-  final forJpeg = resized.hasAlpha ? _compositeOnWhite(resized) : resized;
+  final flattened = resized.hasAlpha ? _compositeOnWhite(resized) : resized;
+  final forJpeg = boostHandwriting
+      ? img.adjustColor(flattened, contrast: 1.12)
+      : flattened;
   List<int>? jpgBytes;
   try {
     jpgBytes = img.encodeJpg(forJpeg, quality: quality);
@@ -93,26 +100,28 @@ Future<PreparedAnalyzeImage> prepareImageBytesForAnalyzeUploadAsync(
   String filename, {
   int? maxSide,
   int? jpegQuality,
+  bool boostHandwriting = true,
 }) async {
   final side = maxSide ?? (_aggressiveMobileCompress ? 1024 : 1200);
   final quality = jpegQuality ?? (_aggressiveMobileCompress ? 85 : 88);
-  if (kIsWeb) {
+  final args = _PrepareImageArgs(
+    raw: raw,
+    filename: filename,
+    maxSide: side,
+    jpegQuality: quality,
+    boostHandwriting: boostHandwriting,
+  );
+  try {
+    return await compute(_prepareImageBytesIsolate, args);
+  } catch (_) {
     return prepareImageBytesForAnalyzeUpload(
       raw,
       filename,
       maxSide: side,
       jpegQuality: quality,
+      boostHandwriting: boostHandwriting,
     );
   }
-  return compute(
-    _prepareImageBytesIsolate,
-    _PrepareImageArgs(
-      raw: raw,
-      filename: filename,
-      maxSide: side,
-      jpegQuality: quality,
-    ),
-  );
 }
 
 /// 프로필 아바타용 — 작은 정사각형·낮은 품질로 업로드 크기를 줄입니다.
@@ -125,6 +134,7 @@ PreparedAnalyzeImage prepareImageBytesForProfileUpload(
     filename,
     maxSide: 384,
     jpegQuality: 80,
+    boostHandwriting: false,
   );
 }
 
@@ -137,6 +147,7 @@ Future<PreparedAnalyzeImage> prepareImageBytesForProfileUploadAsync(
     filename,
     maxSide: 384,
     jpegQuality: 80,
+    boostHandwriting: false,
   );
 }
 

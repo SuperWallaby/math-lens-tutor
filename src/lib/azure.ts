@@ -528,6 +528,7 @@ export async function extractSolutionImageVision(
       solutionSteps: [...sampleAnalysis.solutionSteps],
       imageClarityScore: 1,
       extractionConfidence: 1,
+      uncertainMarks: [],
     };
   }
 
@@ -540,10 +541,11 @@ export async function extractSolutionImageVision(
 Extract only what is visibly written or strongly implied by the student's handwriting. You are not a math solver: do not tutor, infer the textbook answer, judge right/wrong, repair algebra, complete missing lines, normalize the student's math, or convert wrong work into a correct solution.
 
 Uncertainty policy:
-- For **problemText**, be conservative. If an important condition, number, symbol, or word is unclear, write [unclear] rather than guessing.
-- For the student's **extractedStudentAnswer** and **solutionSteps**, if the surrounding handwriting/math strongly suggests one reading, write your best guess followed by (?) — for example $x = 2(?)$ or $-\frac{1}{2}(?)$.
-- Use [unclear] only when there is no reasonable guess.
-- Lower extractionConfidence for every guessed symbol, guessed answer, or partially visible line.
+- Do not guess ambiguous handwriting. Digits that look alike (5/6, 1/7, 0/6), signs (+/−), and smeared fractions stay unresolved.
+- Put the unreadable piece in the transcription as [unclear]. Do not append a guessed digit with (?).
+- uncertainMarks: at most 2 items, only for symbols a student can settle in one tap. excerpt must be the exact substring "[unclear]" or another short verbatim snippet from problemText, extractedStudentAnswer, or solutionSteps. question is one short Korean question. options are 2–4 concrete readings (the symbol only, not a sentence).
+- If the page is clear, return uncertainMarks as [].
+- Lower extractionConfidence when any [unclear] remains.
 
 1) **problemText**: Full problem statement/instructions visible on the sheet (Korean; KaTeX $...$ for math where written). Preserve visible numbering and conditions.
 
@@ -565,7 +567,8 @@ Return only JSON matching this exact shape:
   "extractedStudentAnswer": "string",
   "solutionSteps": ["string", "..."],
   "imageClarityScore": 0.0,
-  "extractionConfidence": 0.0
+  "extractionConfidence": 0.0,
+  "uncertainMarks": [{"excerpt":"[unclear]","question":"네가 쓴 숫자는 무엇이야?","options":["5","6"]}]
 }`;
 
   const text = await azureChatCompletionJson({
@@ -583,7 +586,29 @@ Return only JSON matching this exact shape:
     ],
   });
 
-  return visionSolutionExtractionSchema.parse(parseJsonFromText(text));
+  const parsed = parseJsonFromText(text);
+  if (parsed && typeof parsed === "object") {
+    const row = parsed as Record<string, unknown>;
+    const marks = Array.isArray(row.uncertainMarks) ? row.uncertainMarks : [];
+    row.uncertainMarks = marks
+      .flatMap((item) => {
+        if (!item || typeof item !== "object") return [];
+        const mark = item as Record<string, unknown>;
+        const excerpt = String(mark.excerpt ?? "").trim().slice(0, 80);
+        const question = String(mark.question ?? "").trim().slice(0, 80);
+        const options = Array.isArray(mark.options)
+          ? mark.options
+              .map((opt) => String(opt).trim().slice(0, 24))
+              .filter(Boolean)
+              .slice(0, 4)
+          : [];
+        if (!excerpt || !question || options.length < 2) return [];
+        return [{ excerpt, question, options }];
+      })
+      .slice(0, 2);
+  }
+
+  return visionSolutionExtractionSchema.parse(parsed);
 }
 
 /** 2단계: 텍스트 전용 튜터 모델 — 나머지 분석 채우기 */
@@ -626,6 +651,7 @@ IMPORTANT:
 - vision.solutionSteps are **student handwriting / scratch notes**, NOT the model solution. Numbers in solutionSteps (e.g. lists of primes) are NOT automatically the student's final answer.
 - The student's final answer is **only** vision.extractedStudentAnswer.
 - Compare the student to the authoritative answer and referenceSolutionSteps above.
+- If the vision text contains [unclear], do not invent that symbol and do not call the gap a missing concept. Say that part of the handwriting could not be read.
 
 Your tasks:
 1) Copy inferredCorrectAnswer **exactly** as given above (same string).

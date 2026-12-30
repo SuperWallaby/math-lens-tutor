@@ -16,8 +16,61 @@ import 'api_cache.dart';
 import 'image_prepare_for_upload.dart';
 import 'oauth_service.dart';
 
-/// iOS/Android: 긴 NDJSON 스트림 대신 짧은 HTTP 3회(vision→tutor→similar).
-bool get _usePhasedAnalyze => !kIsWeb;
+List<({String excerpt, String question, List<String> options})>
+    _readUncertainMarks(Object? raw) {
+  if (raw is! List) return const [];
+  final marks = <({String excerpt, String question, List<String> options})>[];
+  for (final item in raw) {
+    if (item is! Map) continue;
+    final map = item.cast<String, dynamic>();
+    final question = (map['question'] as String? ?? '').trim();
+    final excerpt = (map['excerpt'] as String? ?? '').trim();
+    final options = (map['options'] is List)
+        ? (map['options'] as List)
+            .map((opt) => '$opt'.trim())
+            .where((opt) => opt.isNotEmpty)
+            .take(4)
+            .toList()
+        : <String>[];
+    if (question.isEmpty || options.length < 2) continue;
+    marks.add((excerpt: excerpt, question: question, options: options));
+    if (marks.length == 2) break;
+  }
+  return marks;
+}
+
+void _applyUncertainChoices(
+  Map<String, dynamic> vision,
+  List<({String excerpt, String chosen})> choices,
+) {
+  String rewrite(String value) {
+    var next = value;
+    for (final choice in choices) {
+      final from = choice.excerpt.trim();
+      final to = choice.chosen.trim();
+      if (from.isEmpty || to.isEmpty || from == to) continue;
+      final index = next.indexOf(from);
+      if (index < 0) continue;
+      next = next.replaceRange(index, index + from.length, to);
+    }
+    return next;
+  }
+
+  for (final key in ['problemText', 'extractedStudentAnswer']) {
+    final value = vision[key];
+    if (value is String) vision[key] = rewrite(value);
+  }
+  final steps = vision['solutionSteps'];
+  if (steps is List) {
+    vision['solutionSteps'] = [
+      for (final step in steps) rewrite('$step'),
+    ];
+  }
+}
+
+/// iOS/Android와 웹 모두 짧은 HTTP 3회(vision→tutor→similar).
+/// 분석 결과가 나오면 유사 문제 생성이 끝나기 전에 화면에 먼저 올린다.
+bool get _usePhasedAnalyze => true;
 
 enum LearningProfileScope { summary, full }
 
@@ -130,6 +183,9 @@ class ApiClient {
     AnalyzeQualityMode qualityMode = AnalyzeQualityMode.balanced,
     void Function(String progressMessage)? onProgress,
     void Function(Map<String, dynamic> event)? onStreamEvent,
+    Future<List<({String excerpt, String chosen})>> Function(
+      List<({String excerpt, String question, List<String> options})> marks,
+    )? confirmUncertainMarks,
   }) async {
     if (_usePhasedAnalyze) {
       return _analyzeImageBytesPhased(
@@ -138,6 +194,7 @@ class ApiClient {
         qualityMode: qualityMode,
         onProgress: onProgress,
         onStreamEvent: onStreamEvent,
+        confirmUncertainMarks: confirmUncertainMarks,
       );
     }
     return _analyzeImageBytesStreaming(
@@ -155,7 +212,11 @@ class ApiClient {
     required AnalyzeQualityMode qualityMode,
     void Function(String progressMessage)? onProgress,
     void Function(Map<String, dynamic> event)? onStreamEvent,
+    Future<List<({String excerpt, String chosen})>> Function(
+      List<({String excerpt, String question, List<String> options})> marks,
+    )? confirmUncertainMarks,
   }) async {
+    onProgress?.call('사진 줄이는 중…');
     final prepared = await prepareImageBytesForAnalyzeUploadAsync(bytes, filename);
 
     void emitProgress(String step, String message) {
@@ -209,8 +270,17 @@ class ApiClient {
         'type': 'partial',
         'step': 'vision',
         'analysis': visionJson['analysis'],
+        'uncertainMarks': (visionJson['vision'] as Map?)?['uncertainMarks'],
         'message': '사진에서 문제 읽는 중…',
       });
+
+      final visionMap = (visionJson['vision'] as Map?)?.cast<String, dynamic>() ??
+          <String, dynamic>{};
+      final marks = _readUncertainMarks(visionMap['uncertainMarks']);
+      if (marks.isNotEmpty && confirmUncertainMarks != null) {
+        final choices = await confirmUncertainMarks(marks);
+        _applyUncertainChoices(visionMap, choices);
+      }
 
       emitProgress('tutor', '풀이 중…');
 
@@ -221,7 +291,7 @@ class ApiClient {
             Uri.parse('$baseUrl/api/analyze/tutor'),
             headers: await _jsonHeaders(),
             body: jsonEncode({
-              'vision': visionJson['vision'],
+              'vision': visionMap,
               'qualityMode': quality,
               'textDeploymentName': visionJson['textDeploymentName'],
             }),
@@ -603,6 +673,9 @@ class ApiClient {
     required String submissionId,
     String? previousSetId,
     bool harder = false,
+    String? fallbackConcept,
+    String? fallbackPrompt,
+    String? fallbackAnswer,
   }) async {
     final response = await http.post(
       Uri.parse('$baseUrl/api/practice/retry'),
@@ -611,6 +684,12 @@ class ApiClient {
         'submissionId': submissionId,
         if (previousSetId != null) 'previousSetId': previousSetId,
         if (harder) 'difficultyBias': 'harder',
+        if (fallbackConcept != null && fallbackConcept.isNotEmpty)
+          'fallbackConcept': fallbackConcept,
+        if (fallbackPrompt != null && fallbackPrompt.isNotEmpty)
+          'fallbackPrompt': fallbackPrompt,
+        if (fallbackAnswer != null && fallbackAnswer.isNotEmpty)
+          'fallbackAnswer': fallbackAnswer,
       }),
     );
     final body = _decode(response);
@@ -622,6 +701,29 @@ class ApiClient {
     return GeneratedProblemSet.fromJson(
       (body['problemSet'] as Map).cast<String, dynamic>(),
     );
+  }
+
+  Future<Map<String, dynamic>> requestStuckHelp({
+    required String action,
+    required String concept,
+    required List<Map<String, String>> wrongs,
+    List<Map<String, String>> answers = const [],
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/api/practice/stuck-help'),
+      headers: await _jsonHeaders(),
+      body: jsonEncode({
+        'action': action,
+        'concept': concept,
+        'wrongs': wrongs,
+        if (answers.isNotEmpty) 'answers': answers,
+      }),
+    );
+    final body = _decode(response);
+    if (response.statusCode >= 400) {
+      throw ApiException(body['error'] as String? ?? '도움 받기를 불러오지 못했습니다.');
+    }
+    return body.cast<String, dynamic>();
   }
 
   /// 현재 문항만 같은 유형·난이도대로 교체

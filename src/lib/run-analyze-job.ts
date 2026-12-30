@@ -169,6 +169,7 @@ export async function runAnalyzeJob(params: {
       solutionSteps: sampleAnalysis.solutionSteps,
       imageClarityScore: 1,
       extractionConfidence: 1,
+      uncertainMarks: [],
     });
     emitPartial({ type: "partial", step: "vision", analysis });
     emitProgress("tutor");

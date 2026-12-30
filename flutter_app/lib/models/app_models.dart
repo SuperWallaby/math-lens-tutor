@@ -868,6 +868,10 @@ class LearningProfile {
 
   /// `/api/learning/profile?scope=summary` — 허브·훈련 탭용 경량 payload
   factory LearningProfile.fromSummaryJson(Map<String, dynamic> json) {
+    final curriculumUnits = ((json['curriculumUnits'] as List?) ?? [])
+        .whereType<Map>()
+        .map((e) => CurriculumUnitProgress.fromJson(e.cast<String, dynamic>()))
+        .toList();
     return LearningProfile(
       grade: json['grade'] as String? ?? '중1',
       insight: LearningInsight.fromJson(
@@ -889,7 +893,7 @@ class LearningProfile {
       conceptStatus: const [],
       strongConcepts: const [],
       weeklyTrend: const [],
-      curriculumUnits: const [],
+      curriculumUnits: curriculumUnits,
       curriculumByBand: const {},
       parentActions: const [],
       weeklyReport: const WeeklyReport(

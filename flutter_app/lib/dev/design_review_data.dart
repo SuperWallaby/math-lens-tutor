@@ -580,6 +580,59 @@ GeneratedProblemSet designReviewProblemSetCompact() {
   );
 }
 
+GeneratedProblemSet designReviewStuckProblemSet() {
+  GeneratedProblem problem(String id, String title) {
+    return GeneratedProblem(
+      id: id,
+      type: 'free_response',
+      title: title,
+      prompt: r'$(x^2+1)(x-3)$ 을 미분하시오.',
+      choices: const [],
+      correctAnswer: r'$2x(x-3)+(x^2+1)$',
+      explanation: '곱의 미분에서 한쪽만 미분하고 다른 쪽은 그대로 둡니다.',
+      difficulty: 'medium',
+      conceptTags: const ['곱의 미분'],
+      chart: null,
+    );
+  }
+
+  return GeneratedProblemSet(
+    id: 'review_stuck_set',
+    submissionId: 'review_stuck_sub',
+    title: '곱의 미분 유사 문제',
+    learningGoal: '곱의 미분에서 어느 쪽을 먼저 미분할지 정합니다.',
+    problems: [
+      problem('s1', '곱의 미분 1'),
+      problem('s2', '곱의 미분 2'),
+      problem('s3', '곱의 미분 3'),
+      problem('s4', '곱의 미분 4'),
+      problem('s5', '곱의 미분 5'),
+    ],
+  );
+}
+
+Map<String, ProblemAttempt> designReviewStuckFeedback() {
+  ProblemAttempt attempt(String id, bool correct) {
+    return ProblemAttempt(
+      id: 'att_$id',
+      problemId: id,
+      answer: correct ? r'$2x(x-3)+(x^2+1)$' : r'$2x(x-3)$',
+      isCorrect: correct,
+      feedback: correct
+          ? '양쪽을 나눠서 미분했어요.'
+          : '한쪽만 미분하고 다른 쪽을 빼먹었어요.',
+    );
+  }
+
+  return {
+    's1': attempt('s1', false),
+    's2': attempt('s2', false),
+    's3': attempt('s3', true),
+    's4': attempt('s4', false),
+    's5': attempt('s5', true),
+  };
+}
+
 ProblemAttempt designReviewAttemptCorrect() {
   return const ProblemAttempt(
     id: 'att_ok',

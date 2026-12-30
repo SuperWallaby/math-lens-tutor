@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../screens/analysis_screen.dart';
+import '../screens/loop_result_screen.dart';
 import '../screens/practice_screen.dart';
 import '../screens/student_hub_screen.dart';
 import '../screens/student_progress_screen.dart';
@@ -42,6 +43,12 @@ class DesignReviewShell extends StatelessWidget {
         return _analysis(parsed.state);
       case 'practice':
         return _practice(parsed.state);
+      case 'loop_result':
+        return LoopResultScreen(
+          apiClient: apiClient,
+          problemSet: designReviewStuckProblemSet(),
+          feedback: designReviewStuckFeedback(),
+        );
       case 'student_progress':
         return _scaffold(_studentProgress(parsed.state));
       default:
