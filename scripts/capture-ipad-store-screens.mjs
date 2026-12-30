@@ -75,7 +75,7 @@ async function main() {
   await fileInput.setInputFiles(IMAGE_PATH);
   await delay(2000);
 
-  const submit = page.getByRole("button", { name: /분석하고 유사 문제 생성/ });
+  const submit = page.getByRole("button", { name: /^분석하기$/ });
   await submit.click();
 
   await page.waitForURL(/\/submissions\/[^/]+/, { timeout: 300_000 });

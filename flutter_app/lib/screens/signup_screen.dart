@@ -11,8 +11,10 @@ import '../services/api_client.dart';
 import '../services/magic_link_auth.dart';
 import '../services/oauth_service.dart';
 import '../dev/dev_oauth_login_chip.dart';
+import '../widgets/app_card.dart';
 import '../widgets/glass.dart';
 import '../widgets/oauth_sign_in_button.dart';
+import '../theme/app_icons.dart';
 
 /// 서버 bypass (`devstudy*@wooyeol.com`, dev `crawl123@naver.com`) 와 동일한 기본값
 const _devBypassEmail = 'crawl123@naver.com';
@@ -25,7 +27,6 @@ class SignupScreen extends StatefulWidget {
     required this.onSignedIn,
     this.onContinueAsGuest,
     this.signupOnly = false,
-    this.matchPinPreview = false,
   });
 
   final ApiClient apiClient;
@@ -33,7 +34,6 @@ class SignupScreen extends StatefulWidget {
   final VoidCallback onSignedIn;
   final VoidCallback? onContinueAsGuest;
   final bool signupOnly;
-  final bool matchPinPreview;
 
   @override
   State<SignupScreen> createState() => _SignupScreenState();
@@ -252,9 +252,9 @@ class _SignupScreenState extends State<SignupScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GlassField(
+        _field(
           hint: '이메일',
-          icon: Icons.mail_outline,
+          icon: AppIcons.mail,
           controller: _emailController,
           focusNode: _emailFocusNode,
           keyboardType: TextInputType.emailAddress,
@@ -262,28 +262,53 @@ class _SignupScreenState extends State<SignupScreen> {
           onSubmitted: (_) => _sendMagicLink(),
         ),
         const SizedBox(height: 12),
-        GlassField(
+        _field(
           hint: '비밀번호',
-          icon: Icons.lock_outline,
+          icon: AppIcons.lock,
           obscureText: true,
           enabled: !_loading,
           onSubmitted: (_) => _sendMagicLink(),
         ),
         const SizedBox(height: 18),
-        GlassButton(
+        GlassPrimaryButton(
           label: '시작하기',
-          onPressed: _loading
-              ? null
-              : () {
-                  if (widget.matchPinPreview &&
-                      widget.onContinueAsGuest != null) {
-                    widget.onContinueAsGuest!();
-                    return;
-                  }
-                  _sendMagicLink();
-                },
+          onPressed: _loading ? null : _sendMagicLink,
         ),
       ],
+    );
+  }
+
+  /// 테마 입력칸(흰 채움, `#EFEFF1` 테두리) 위에 앞 아이콘만 얹은 입력 한 칸.
+  Widget _field({
+    required String hint,
+    required IconData icon,
+    TextEditingController? controller,
+    FocusNode? focusNode,
+    bool obscureText = false,
+    TextInputType? keyboardType,
+    required bool enabled,
+    required ValueChanged<String> onSubmitted,
+  }) {
+    return TextField(
+      controller: controller,
+      focusNode: focusNode,
+      obscureText: obscureText,
+      keyboardType: keyboardType,
+      enabled: enabled,
+      onSubmitted: onSubmitted,
+      style: const TextStyle(
+        color: AppColors.text,
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+      ),
+      decoration: InputDecoration(
+        hintText: hint,
+        prefixIcon: Icon(icon, size: 20, color: AppColors.textMuted),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: 14,
+        ),
+      ),
     );
   }
 
@@ -327,7 +352,6 @@ class _SignupScreenState extends State<SignupScreen> {
     final appleEnabled = isAppleSignInAvailable;
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
       body: GlassAtmosphere(
         child: SafeArea(
           child: Stack(
@@ -341,7 +365,7 @@ class _SignupScreenState extends State<SignupScreen> {
                     _heroHeader(),
                     const SizedBox(height: 36),
                     if (_error != null) ...[
-                      GlassPanel(
+                      AppCard(
                         child: Text(
                           _error!,
                           style: const TextStyle(color: AppColors.accent),
@@ -352,13 +376,11 @@ class _SignupScreenState extends State<SignupScreen> {
                     _emailSection(),
                     if (widget.onContinueAsGuest != null) ...[
                       const SizedBox(height: 12),
-                      GlassButton(
-                        label: '게스트로 둘러보기',
-                        primary: false,
+                      OutlinedButton(
                         onPressed: _loading ? null : widget.onContinueAsGuest,
+                        child: const Text('게스트로 둘러보기'),
                       ),
                     ],
-                    if (!widget.matchPinPreview) ...[
                     const SizedBox(height: AppSpacing.section),
                     _orDivider(),
                     const SizedBox(height: AppSpacing.lg),
@@ -391,7 +413,6 @@ class _SignupScreenState extends State<SignupScreen> {
                         label: 'Apple로 시작하기',
                       ),
                     ],
-                    ],
                     if (_loading) ...[
                       const SizedBox(height: 24),
                       const Center(child: CircularProgressIndicator()),
@@ -400,15 +421,14 @@ class _SignupScreenState extends State<SignupScreen> {
                   ],
                 ),
               ),
-              if (!widget.matchPinPreview)
-                Positioned(
-                  top: 8,
-                  right: 16,
-                  child: DevOAuthLoginChip(
-                    apiClient: widget.apiClient,
-                    onSignedIn: widget.onSignedIn,
-                  ),
+              Positioned(
+                top: 8,
+                right: 16,
+                child: DevOAuthLoginChip(
+                  apiClient: widget.apiClient,
+                  onSignedIn: widget.onSignedIn,
                 ),
+              ),
             ],
           ),
         ),

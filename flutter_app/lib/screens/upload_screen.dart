@@ -6,8 +6,10 @@ import '../io_compat/read_path_bytes.dart';
 import '../layout/tablet_layout.dart';
 import '../services/api_client.dart';
 import '../utils/problem_image_picker.dart';
+import '../widgets/glass.dart';
 import 'analysis_screen.dart';
 import '../theme/app_design_system.dart';
+import '../theme/app_icons.dart';
 
 /// 데스크톱에서 Finder 등으로 드롭 받기 (`desktop_drop`).
 bool get _supportsDesktopDrop =>
@@ -60,14 +62,9 @@ bool _isImageDropItem(DropItem item) {
 }
 
 class UploadScreen extends StatefulWidget {
-  const UploadScreen({
-    super.key,
-    required this.apiClient,
-    this.embeddedInShell = false,
-  });
+  const UploadScreen({super.key, required this.apiClient});
 
   final ApiClient apiClient;
-  final bool embeddedInShell;
 
   @override
   State<UploadScreen> createState() => _UploadScreenState();
@@ -170,21 +167,6 @@ class _UploadScreenState extends State<UploadScreen> {
       child: ListView(
         padding: TabletLayout.pagePadding(context),
         children: [
-          if (widget.embeddedInShell) ...[
-            Text(
-              '문제지 업로드',
-              style: TextStyle(
-                fontSize: TabletLayout.titleSection(context),
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'AI가 왜 틀렸는지 분석해드려요',
-              style: TextStyle(color: AppColors.textSub),
-            ),
-            const SizedBox(height: 16),
-          ],
           const _PhotoTip(text: '내가 쓴 풀이가 보이게'),
           const _PhotoTip(text: '밝게'),
           const _PhotoTip(text: '흔들리지 않게'),
@@ -210,10 +192,10 @@ class _UploadScreenState extends State<UploadScreen> {
               label: Text(problemImageGalleryLabel),
             ),
             const SizedBox(height: 14),
-            FilledButton.icon(
+            GlassPrimaryButton(
               onPressed: _imageBytes == null ? null : _onPrimaryButton,
-              icon: const Icon(Icons.auto_awesome_rounded),
-              label: const Text('분석하기'),
+              icon: AppIcons.sparkles,
+              label: '분석하기',
             ),
             if (_error != null) ...[
               const SizedBox(height: 14),
@@ -225,10 +207,6 @@ class _UploadScreenState extends State<UploadScreen> {
         ],
       ),
     );
-
-    if (widget.embeddedInShell) {
-      return SafeArea(child: content);
-    }
 
     return Scaffold(
       appBar: AppBar(title: const Text('풀이 사진 분석')),
@@ -267,8 +245,8 @@ class _UploadScreenState extends State<UploadScreen> {
                     children: [
                       Icon(
                         _dragHover
-                            ? Icons.file_download_rounded
-                            : Icons.camera_alt_rounded,
+                            ? AppIcons.download
+                            : AppIcons.camera,
                         size: 36,
                         color: AppColors.primary,
                       ),
@@ -368,7 +346,7 @@ class _PhotoTip extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 4),
       child: Row(
         children: [
-          const Icon(Icons.check_rounded, size: 16, color: AppColors.primary),
+          const Icon(AppIcons.check, size: 16, color: AppColors.primary),
           const SizedBox(width: 6),
           Text(text, style: const TextStyle(color: AppColors.textSub)),
         ],

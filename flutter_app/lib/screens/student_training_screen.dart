@@ -1,16 +1,26 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../dev/design_review_data.dart';
-import '../layout/tablet_layout.dart';
 import '../models/app_models.dart';
 import '../services/api_client.dart';
 import '../widgets/app_card.dart';
 import '../widgets/learning_profile_widgets.dart';
 import '../widgets/mixed_math_text.dart';
+import '../widgets/page_stage.dart';
 import '../widgets/skeleton_box.dart';
 import '../widgets/skeleton_lines.dart';
 import 'open_practice_flow.dart';
 import '../theme/app_design_system.dart';
+import '../theme/app_icons.dart';
+
+const _title = '훈련';
+const _subtitle = '막힌 개념만 모아서 다시 풀어봐요';
+
+/// 피드에 준비된 문제 수(카드마다 `problemCount`를 더한다).
+int feedProblemCount(TrainingFeedResponse feed) =>
+    feed.items.fold(0, (sum, item) => sum + item.problemCount);
 
 class _TrainingScreenData {
   const _TrainingScreenData({
@@ -118,6 +128,10 @@ class StudentTrainingScreenState extends State<StudentTrainingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return StageFrame(child: _buildBody(context));
+  }
+
+  Widget _buildBody(BuildContext context) {
     return FutureBuilder<_TrainingScreenData>(
       future: _screenFuture,
       builder: (context, snapshot) {
@@ -125,9 +139,17 @@ class StudentTrainingScreenState extends State<StudentTrainingScreen> {
           return const _TrainingTabSkeleton();
         }
         if (snapshot.hasError) {
-          return ProfileLoadingError(
-            error: snapshot.error,
-            onRetry: () => _reload(forceRefresh: true),
+          return RefreshIndicator(
+            onRefresh: () async => _reload(forceRefresh: true),
+            child: StageListView(
+              stage: const PageStage.tab(title: _title, subtitle: _subtitle),
+              children: [
+                ProfileLoadingError(
+                  error: snapshot.error,
+                  onRetry: () => _reload(forceRefresh: true),
+                ),
+              ],
+            ),
           );
         }
 
@@ -135,100 +157,102 @@ class StudentTrainingScreenState extends State<StudentTrainingScreen> {
         final feed = snapshot.data!.feed;
         final training = profile.training;
         final hasFeed = feed.items.isNotEmpty;
-        final showContent = training.available || hasFeed;
+        final stage = PageStage.tab(
+          title: _title,
+          subtitle: _subtitle,
+          children: [
+            _TrainingStageCard(
+              training: training,
+              hasFeed: hasFeed,
+              feedProblems: feedProblemCount(feed),
+              displayName: widget.apiClient.authSession.user?.displayName,
+              onStart: () => _startTraining(training),
+            ),
+            if (training.hasLearningData || hasFeed)
+              StageTileRow(
+                tiles: [
+                  StageTile(label: '풀 문제', value: '${feedProblemCount(feed)}개'),
+                  StageTile(
+                    label: '다시 맞힘',
+                    value: '${training.relearnedCount}건',
+                  ),
+                ],
+              ),
+          ],
+        );
+
+        final Widget list;
+        if (training.available || hasFeed) {
+          list = StageListView(
+            stage: stage,
+            children: _feedChildren(training, feed),
+          );
+        } else if (training.hasLearningData) {
+          list = StageListView(stage: stage, children: const []);
+        } else {
+          // 아래 여백(탭바 높이 포함)을 채움 영역 안에 둬야 맨 아래 카메라 안내가
+          // 스크롤하지 않아도 탭바 위에 보인다.
+          final pad = stageBodyPadding(context);
+          list = CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(child: stage),
+              SliverPadding(
+                padding: pad.copyWith(bottom: 0),
+                sliver: SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: pad.bottom),
+                    child: const _TrainingFirstVisitBelow(),
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
 
         return RefreshIndicator(
           onRefresh: () async => _reload(forceRefresh: true),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              if (!showContent) {
-                return SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                    child: Padding(
-                      padding: TabletLayout.pagePadding(context),
-                      child: _TrainingEmptyState(
-                        hasLearningData: training.hasLearningData,
-                      ),
-                    ),
-                  ),
-                );
-              }
-
-              return ListView(
-                padding: TabletLayout.pagePadding(context),
-                children: [
-                  Text(
-                    '맞춤 훈련',
-                    style: TextStyle(
-                      fontSize: TabletLayout.titleSection(context),
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    '당신을 위한 문제를 추천합니다.',
-                    style: TextStyle(
-                      color: AppColors.textSub,
-                      height: 1.45,
-                      fontSize: 14,
-                    ),
-                  ),
-                  if (feed.refreshPending) ...[
-                    const SizedBox(height: 10),
-                    _FeedStatusChip(
-                      label: feed.isPrecomputed
-                          ? '추천 목록 업데이트 중'
-                          : '기본 추천 표시 · 분석 후 더 맞춤',
-                    ),
-                  ],
-                  const SizedBox(height: 20),
-                  if (training.available) ...[
-                    _TrainingHeroCard(
-                      training: training,
-                      displayName: widget.apiClient.authSession.user?.displayName,
-                    ),
-                    const SizedBox(height: 16),
-                    if (training.activeSetId != null && training.remainingCount > 0)
-                      _ContinueTrainingCard(
-                        remainingCount: training.remainingCount,
-                        onTap: () => _startTraining(training),
-                      )
-                    else
-                      FilledButton.icon(
-                        onPressed: () => _startTraining(training),
-                        icon: const Icon(Icons.play_arrow_rounded),
-                        label: const Text('5문제 세트로 복습'),
-                      ),
-                    const SizedBox(height: 24),
-                  ],
-                  if (hasFeed) ...[
-                    const SectionLabel('맞춤 문제'),
-                    const SizedBox(height: 10),
-                    ...feed.items.map(
-                      (item) => Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: _TrainingFeedCard(
-                          item: item,
-                          onTap: () => _startFeedItem(item),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  if (training.focusItems.isNotEmpty) ...[
-                    const SectionLabel('훈련 대상'),
-                    _TrainingFocusList(items: training.focusItems),
-                  ],
-                  const SizedBox(height: 24),
-                ],
-              );
-            },
-          ),
+          child: list,
         );
       },
     );
+  }
+
+  /// 무대 아래 목록: 피드 상태 칩 · 「풀 문제」 · 「훈련 대상」.
+  List<Widget> _feedChildren(
+    TrainingSnapshot training,
+    TrainingFeedResponse feed,
+  ) {
+    return [
+      if (feed.refreshPending) ...[
+        _FeedStatusChip(
+          label: feed.isPrecomputed
+              ? '추천 목록 업데이트 중'
+              : '기본 추천 표시 · 분석 후 더 맞춤',
+        ),
+        const SizedBox(height: 16),
+      ],
+      if (feed.items.isNotEmpty) ...[
+        const SectionLabel('풀 문제'),
+        const SizedBox(height: 10),
+        ...feed.items.map(
+          (item) => Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: _TrainingFeedCard(
+              item: item,
+              onTap: () => _startFeedItem(item),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
+      if (training.focusItems.isNotEmpty) ...[
+        const SectionLabel('훈련 대상'),
+        _TrainingFocusList(items: training.focusItems),
+      ],
+      const SizedBox(height: 24),
+    ];
   }
 }
 
@@ -330,7 +354,7 @@ class _TrainingFeedCard extends StatelessWidget {
             const Padding(
               padding: EdgeInsets.only(top: 2),
               child: Icon(
-                Icons.play_circle_fill_rounded,
+                AppIcons.playCircleFill,
                 color: AppColors.primary,
                 size: 28,
               ),
@@ -387,13 +411,13 @@ class _FeedTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(AppRadii.pill),
       ),
       child: Text(
         text,
         style: TextStyle(
-          color: color,
+          color: tagChipTextColor(color),
           fontSize: 11,
           fontWeight: FontWeight.w800,
         ),
@@ -402,82 +426,23 @@ class _FeedTag extends StatelessWidget {
   }
 }
 
-class _TrainingEmptyState extends StatelessWidget {
-  const _TrainingEmptyState({required this.hasLearningData});
-
-  final bool hasLearningData;
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = hasLearningData ? AppColors.success : AppColors.primary;
-    final icon = hasLearningData
-        ? Icons.task_alt_rounded
-        : Icons.replay_circle_filled_outlined;
-
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 320),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 112,
-              height: 112,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, size: 56, color: accent),
-            ),
-            const SizedBox(height: 28),
-            Text(
-              '아직 훈련할 항목이 없습니다',
-              style: TextStyle(
-                fontWeight: FontWeight.w900,
-                fontSize: TabletLayout.isTablet(context) ? 22 : 20,
-                height: 1.35,
-                color: AppColors.text,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              hasLearningData
-                  ? '최근 틀린 기록이 없거나 모두 재학습에 성공했어요.\n새로 틀린 문제가 쌓이면 맞춤 추천이 올라와요.'
-                  : '풀이 사진 분석이나 단원 연습을 시작하면\n틀린 개념이 쌓이고, 맞춤 복습 문제를 제공해요.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: AppColors.textSub,
-                height: 1.6,
-                fontSize: 15,
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              hasLearningData ? '잘하고 있어요' : '홈에서 첫 문제를 풀어보세요',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: accent,
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _TrainingHeroCard extends StatelessWidget {
-  const _TrainingHeroCard({
+/// 훈련 무대 카드. 지금 상태에 맞는 한 가지를 고른다.
+///
+/// 복습 세트(이어서 하기 / 5문제 새로) → 피드만 → 기록은 있는데 다 풂 → 기록 없음.
+class _TrainingStageCard extends StatelessWidget {
+  const _TrainingStageCard({
     required this.training,
-    this.displayName,
+    required this.hasFeed,
+    required this.feedProblems,
+    required this.displayName,
+    required this.onStart,
   });
 
   final TrainingSnapshot training;
+  final bool hasFeed;
+  final int feedProblems;
   final String? displayName;
+  final VoidCallback onStart;
 
   String _heroMessage() {
     final fromApi = training.headline.trim();
@@ -485,129 +450,238 @@ class _TrainingHeroCard extends StatelessWidget {
 
     final name = displayName?.trim();
     if (name != null && name.isNotEmpty && name != '게스트') {
-      return '$name님을 위한 맞춤 문제가 준비되었습니다.';
+      return '$name님, 막힌 개념으로 문제를 준비했어요.';
     }
-    return '맞춤 문제가 준비되었습니다.';
+    return '막힌 개념으로 문제를 준비했어요.';
   }
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
-      padding: const EdgeInsets.all(18),
+    if (training.available) return _reviewSet();
+    if (hasFeed) {
+      return _message('풀 문제 $feedProblems개가 준비됐어요', null);
+    }
+    if (training.hasLearningData) {
+      return _message('막힌 문제를 다 풀었어요.', '새로 막히면 여기에 모여요.');
+    }
+    return _message('아직 훈련할 문제가 없어요', '숙제를 찍으면 막힌 개념이 여기에 모여요.');
+  }
+
+  Widget _message(String title, String? body) {
+    return StageCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppColors.accent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(AppRadii.md),
-                ),
-                child: const Icon(
-                  Icons.replay_circle_filled_outlined,
-                  color: AppColors.accent,
-                  size: 24,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Text(
-                  _heroMessage(),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                    height: 1.45,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (training.focusConcepts.isNotEmpty) ...[
-            const SizedBox(height: 10),
+          Text(title, style: StageText.cardTitle),
+          if (body != null) ...[
+            const SizedBox(height: 6),
+            Text(body, style: StageText.body),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _reviewSet() {
+    final continueSet =
+        training.activeSetId != null && training.remainingCount > 0;
+    final concepts = training.focusConcepts.take(3).join(' · ');
+    return StageCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (concepts.isNotEmpty) ...[
             Text(
-              training.focusConcepts.take(3).join(' · '),
-              style: const TextStyle(
-                color: AppColors.textSub,
-                fontSize: 13,
-                height: 1.4,
-              ),
+              concepts,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: StageText.eyebrow,
+            ),
+            const SizedBox(height: 6),
+          ],
+          Text(_heroMessage(), style: StageText.cardTitle),
+          if (training.totalMisses > 0) ...[
+            const SizedBox(height: 8),
+            Text('누적 오답 ${training.totalMisses}건', style: StageText.body),
+          ],
+          if (continueSet) ...[
+            const SizedBox(height: 4),
+            Text(
+              '틀렸던 개념 문제 · ${training.remainingCount}개 남음',
+              style: StageText.body,
             ),
           ],
-          if (training.totalMisses > 0 || training.relearnedCount > 0) ...[
-            const SizedBox(height: 14),
-            Text(
-              [
-                if (training.totalMisses > 0) '누적 오답 ${training.totalMisses}건',
-                if (training.relearnedCount > 0)
-                  '재학습 성공 ${training.relearnedCount}건',
-              ].join(' · '),
-              style: const TextStyle(
-                color: AppColors.textMuted,
-                fontSize: 12,
-              ),
+          const SizedBox(height: 16),
+          if (continueSet)
+            FilledButton(
+              style: AppButtonStyles.white(),
+              onPressed: onStart,
+              child: const Text('이어서 복습하기'),
+            )
+          else
+            FilledButton.icon(
+              style: AppButtonStyles.white(),
+              onPressed: onStart,
+              icon: const Icon(AppIcons.play),
+              label: const Text('5문제 세트로 복습'),
             ),
-          ],
         ],
       ),
     );
   }
 }
 
-class _ContinueTrainingCard extends StatelessWidget {
-  const _ContinueTrainingCard({
-    required this.remainingCount,
-    required this.onTap,
-  });
+/// 첫 로그인 직후(기록 없음) 무대 아래: 예시 두 줄과 가운데 카메라 안내.
+class _TrainingFirstVisitBelow extends StatelessWidget {
+  const _TrainingFirstVisitBelow();
 
-  final int remainingCount;
-  final VoidCallback onTap;
+  static const _examples = [
+    '단위 바꾸기 (분 → 시간) · 일차방정식의 활용 · 3문제',
+    '분배법칙 부호 · 문자와 식 · 2문제',
+  ];
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.primary.withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(AppRadii.lg),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadii.lg),
-        onTap: onTap,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _ExampleHeader(),
+        const SizedBox(height: 10),
+        for (final example in _examples)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _ExampleRow(text: example),
+          ),
+        const Spacer(),
+        const SizedBox(height: 20),
+        const _CameraHint(),
+      ],
+    );
+  }
+}
+
+class _ExampleHeader extends StatelessWidget {
+  const _ExampleHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: '이런 식으로 쌓여요 · 예시',
+      child: ExcludeSemantics(
+        child: Row(
+          children: const [
+            Text(
+              '이런 식으로 쌓여요',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textSub,
+              ),
+            ),
+            Text(
+              ' · 예시',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textMuted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 실제 항목이 아니라 보여주기용이라 55% 투명도에 점선 테두리로 흐리게 둔다.
+class _ExampleRow extends StatelessWidget {
+  const _ExampleRow({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Opacity(
+      opacity: 0.55,
+      child: CustomPaint(
+        painter: const _DashedRRectPainter(
+          color: AppColors.textMuted,
+          radius: AppRadii.md,
+        ),
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadii.lg),
-            border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      '이어서 복습하기',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 15,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '틀렸던 개념 문제 · $remainingCount개 남음',
-                      style: const TextStyle(
-                        color: AppColors.textSub,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.arrow_forward_rounded, color: AppColors.primary),
-            ],
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Text(
+            text,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              height: 1.4,
+              color: AppColors.textSub,
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _DashedRRectPainter extends CustomPainter {
+  const _DashedRRectPainter({required this.color, required this.radius});
+
+  final Color color;
+  final double radius;
+
+  static const _strokeWidth = 1.5;
+  static const _dash = 6.0;
+  static const _gap = 4.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(_strokeWidth / 2);
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = _strokeWidth;
+    for (final metric in path.computeMetrics()) {
+      for (var start = 0.0; start < metric.length; start += _dash + _gap) {
+        final end = math.min(start + _dash, metric.length);
+        canvas.drawPath(metric.extractPath(start, end), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedRRectPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.radius != radius;
+}
+
+class _CameraHint extends StatelessWidget {
+  const _CameraHint();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '가운데 카메라로 시작해요',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: AppColors.primary,
+            ),
+          ),
+          SizedBox(width: 4),
+          Icon(
+            AppIcons.chevronDown,
+            size: 20,
+            color: AppColors.primary,
+          ),
+        ],
       ),
     );
   }
@@ -623,7 +697,7 @@ class _TrainingFocusList extends StatelessWidget {
     if (items.isEmpty) {
       return const AppCard(
         child: Text(
-          '훈련 대상 개념을 정리하는 중입니다.',
+          '훈련할 개념을 모으는 중이에요.',
           style: TextStyle(color: AppColors.textSub, height: 1.5),
         ),
       );
@@ -656,8 +730,8 @@ class _TrainingFocusRow extends StatelessWidget {
       children: [
         Icon(
           item.isRelearned
-              ? Icons.check_circle_outline_rounded
-              : Icons.error_outline_rounded,
+              ? AppIcons.checkCircle
+              : AppIcons.error,
           size: 18,
           color: color,
         ),
@@ -691,30 +765,20 @@ class _TrainingFocusRow extends StatelessWidget {
   }
 }
 
-/// 훈련 탭 본문과 같은 구조의 로딩 플레이스홀더.
+/// 훈련 탭 본문과 같은 구조의 로딩 플레이스홀더. 무대(제목과 설명)는 그대로 보인다.
 class _TrainingTabSkeleton extends StatelessWidget {
   const _TrainingTabSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: TabletLayout.pagePadding(context),
+    return StageListView(
+      stage: const PageStage.tab(title: _title, subtitle: _subtitle),
       children: [
-        Text(
-          '복습 훈련',
-          style: TextStyle(
-            fontSize: TabletLayout.titleSection(context),
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-        const SizedBox(height: 8),
-        const SkeletonBox(width: 248, height: 14, borderRadius: 6),
-        const SizedBox(height: 20),
         const _TrainingHeroCardSkeleton(),
         const SizedBox(height: 16),
         const SkeletonBox(height: AppSizes.buttonHeight, borderRadius: AppRadii.md),
         const SizedBox(height: 24),
-        const SectionLabel('맞춤 피드'),
+        const SectionLabel('풀 문제'),
         const SizedBox(height: 10),
         for (var i = 0; i < 3; i++) ...[
           const _TrainingFeedCardSkeleton(),

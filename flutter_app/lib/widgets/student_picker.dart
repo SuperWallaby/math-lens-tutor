@@ -4,9 +4,12 @@ import '../models/app_models.dart';
 import '../services/api_client.dart';
 import '../services/auth_session.dart';
 import '../theme/app_design_system.dart';
+import 'glass.dart';
 import 'linked_children_panel.dart';
+import 'page_stage.dart';
 import 'profile_avatar.dart';
 import 'student_link_guide.dart';
+import '../theme/app_icons.dart';
 
 class StudentPicker extends StatelessWidget {
   const StudentPicker({
@@ -14,11 +17,15 @@ class StudentPicker extends StatelessWidget {
     required this.authSession,
     this.apiClient,
     this.onChanged,
+    this.onStage = false,
   });
 
   final AuthSession authSession;
   final ApiClient? apiClient;
   final VoidCallback? onChanged;
+
+  /// 파란 무대 위에 놓일 때: 유리 칩에 흰 글자, 유리 원 자녀 추가.
+  final bool onStage;
 
   @override
   Widget build(BuildContext context) {
@@ -44,6 +51,7 @@ class StudentPicker extends StatelessWidget {
                 student: selected,
                 apiBaseUrl: apiClient?.baseUrl,
                 showChevron: canSwitch,
+                onStage: onStage,
                 onTap: canSwitch
                     ? () => _showStudentSheet(context, students, selectedId)
                     : null,
@@ -53,6 +61,7 @@ class StudentPicker extends StatelessWidget {
               const SizedBox(width: AppSpacing.sm),
               _AddChildButton(
                 onPressed: () => _showAddChildSheet(context),
+                onStage: onStage,
               ),
             ],
           ],
@@ -66,9 +75,8 @@ class StudentPicker extends StatelessWidget {
     List<LinkedStudent> students,
     String selectedId,
   ) async {
-    await showModalBottomSheet<void>(
+    await showGlassSheet<void>(
       context: context,
-      showDragHandle: true,
       builder: (context) {
         return SafeArea(
           child: Padding(
@@ -107,10 +115,9 @@ class StudentPicker extends StatelessWidget {
     final client = apiClient;
     if (client == null) return;
 
-    showModalBottomSheet<void>(
+    showGlassSheet<void>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
       builder: (context) {
         return Padding(
           padding: EdgeInsets.only(
@@ -149,53 +156,74 @@ class _StudentPickerChip extends StatelessWidget {
     required this.student,
     required this.apiBaseUrl,
     required this.showChevron,
+    required this.onStage,
     this.onTap,
   });
 
   final LinkedStudent student;
   final String? apiBaseUrl;
   final bool showChevron;
+  final bool onStage;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(AppRadii.lg);
+    final row = Row(
+      children: [
+        LinkedStudentAvatar(
+          student: student,
+          apiBaseUrl: apiBaseUrl,
+          size: 34,
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Text(
+            student.labelForGuardian,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 15,
+              height: 1.2,
+              color: onStage ? Colors.white : AppColors.text,
+            ),
+          ),
+        ),
+        if (showChevron)
+          Icon(
+            AppIcons.chevronDown,
+            color: onStage ? StageText.sub : AppColors.textMuted,
+            size: 22,
+          ),
+      ],
+    );
+
+    if (onStage) {
+      final inner = SizedBox(
+        height: AppSizes.buttonHeight,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          child: row,
+        ),
+      );
+      return StageGlass(
+        borderRadius: radius,
+        child: onTap == null
+            ? inner
+            : InkWell(onTap: onTap, borderRadius: radius, child: inner),
+      );
+    }
+
     final content = Container(
       height: AppSizes.buttonHeight,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadii.lg),
+        borderRadius: radius,
         border: Border.all(color: AppColors.borderStrong),
       ),
-      child: Row(
-        children: [
-          LinkedStudentAvatar(
-            student: student,
-            apiBaseUrl: apiBaseUrl,
-            size: 34,
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Text(
-              student.labelForGuardian,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 15,
-                height: 1.2,
-                color: AppColors.text,
-              ),
-            ),
-          ),
-          if (showChevron)
-            const Icon(
-              Icons.expand_more_rounded,
-              color: AppColors.textMuted,
-              size: 22,
-            ),
-        ],
-      ),
+      child: row,
     );
 
     if (onTap == null) return content;
@@ -204,7 +232,7 @@ class _StudentPickerChip extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadii.lg),
+        borderRadius: radius,
         child: content,
       ),
     );
@@ -260,7 +288,7 @@ class _StudentSheetTile extends StatelessWidget {
               ),
               if (selected)
                 const Icon(
-                  Icons.check_rounded,
+                  AppIcons.check,
                   color: AppColors.success,
                   size: 22,
                 ),
@@ -273,12 +301,31 @@ class _StudentSheetTile extends StatelessWidget {
 }
 
 class _AddChildButton extends StatelessWidget {
-  const _AddChildButton({required this.onPressed});
+  const _AddChildButton({required this.onPressed, required this.onStage});
 
   final VoidCallback onPressed;
+  final bool onStage;
 
   @override
   Widget build(BuildContext context) {
+    if (onStage) {
+      const radius = BorderRadius.all(
+        Radius.circular(AppSizes.buttonHeight / 2),
+      );
+      return SizedBox.square(
+        dimension: AppSizes.buttonHeight,
+        child: StageGlass(
+          borderRadius: radius,
+          child: InkWell(
+            onTap: onPressed,
+            borderRadius: radius,
+            child: const Center(
+              child: Icon(AppIcons.personAdd, color: Colors.white, size: 22),
+            ),
+          ),
+        ),
+      );
+    }
     return Material(
       color: AppColors.surface,
       borderRadius: BorderRadius.circular(AppRadii.lg),
@@ -294,7 +341,7 @@ class _AddChildButton extends StatelessWidget {
           ),
           alignment: Alignment.center,
           child: const Icon(
-            Icons.person_add_alt_1_rounded,
+            AppIcons.personAdd,
             color: AppColors.success,
             size: 22,
           ),

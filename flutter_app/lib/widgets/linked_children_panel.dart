@@ -7,9 +7,11 @@ import '../theme/app_design_system.dart';
 import '../utils/pending_student_link.dart';
 import '../utils/student_code_format.dart';
 import 'app_card.dart';
+import 'glass.dart';
 import 'hero_icon_3d.dart';
 import 'profile_avatar.dart';
 import 'student_code_input_field.dart';
+import '../theme/app_icons.dart';
 
 class LinkedChildrenPanel extends StatefulWidget {
   const LinkedChildrenPanel({
@@ -20,7 +22,6 @@ class LinkedChildrenPanel extends StatefulWidget {
     this.onAutoLinked,
     this.compact = false,
     this.autoSubmitOnValidCode = true,
-    this.showConnectButton = false,
     this.showInlineGuide = false,
   });
 
@@ -30,7 +31,6 @@ class LinkedChildrenPanel extends StatefulWidget {
   final VoidCallback? onAutoLinked;
   final bool compact;
   final bool autoSubmitOnValidCode;
-  final bool showConnectButton;
   final bool showInlineGuide;
 
   @override
@@ -79,7 +79,7 @@ class _LinkedChildrenPanelState extends State<LinkedChildrenPanel> {
     }
     return IconButton(
       onPressed: _pasteCode,
-      icon: const Icon(Icons.content_paste_rounded),
+      icon: const Icon(AppIcons.paste),
       tooltip: '붙여넣기',
     );
   }
@@ -185,10 +185,9 @@ class _LinkedChildrenPanelState extends State<LinkedChildrenPanel> {
     }
 
     final controller = TextEditingController(text: student.guardianLabel ?? '');
-    final saved = await showModalBottomSheet<bool>(
+    final saved = await showGlassSheet<bool>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
       builder: (context) {
         return Padding(
           padding: EdgeInsets.only(
@@ -352,10 +351,10 @@ class _LinkedChildrenPanelState extends State<LinkedChildrenPanel> {
                         onPressed: _loading
                             ? null
                             : () => _showEditLabelSheet(students[i]),
-                        icon: const Icon(Icons.edit_outlined, size: 20),
+                        icon: const Icon(AppIcons.edit, size: 20),
                       ),
                       const Icon(
-                        Icons.check_circle_rounded,
+                        AppIcons.checkCircleFill,
                         color: AppColors.success,
                         size: 20,
                       ),
@@ -400,20 +399,6 @@ class _LinkedChildrenPanelState extends State<LinkedChildrenPanel> {
               _error!,
               style: const TextStyle(color: AppColors.accent, height: 1.45),
             ),
-          ),
-        ],
-        if (widget.showConnectButton) ...[
-          const SizedBox(height: AppSpacing.lg),
-          FilledButton.icon(
-            onPressed: _loading ? null : () => _link(),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
-              backgroundColor: AppColors.success,
-            ),
-            icon: _loading
-                ? const SizedBox.shrink()
-                : const Icon(Icons.add_link_rounded),
-            label: Text(students.isEmpty ? '학생 연결하기' : '자녀 추가'),
           ),
         ],
         if (widget.showInlineGuide && !widget.compact) ...[

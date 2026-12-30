@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// 우열 design tokens — see `/DESIGN.md` (Flat Design Educacional Vibrante).
+/// 우열 design tokens — see `/DESIGN.md` (app-icon brand).
 abstract final class AppFonts {
-  /// [pubspec.yaml]에 번들된 Noto Sans KR Variable.
-  static const family = 'Noto Sans KR';
+  /// Bundled SUIT Variable (`assets/fonts/SUIT-Variable.ttf`).
+  static const family = 'SUIT';
+
+  /// Bundled IBM Plex Sans KR Bold — brand / display titles.
+  static const display = 'IBM Plex Sans KR';
 }
 
 TextStyle _appTextStyle({
@@ -12,102 +15,141 @@ TextStyle _appTextStyle({
   FontWeight? fontWeight,
   double? fontSize,
   double? height,
+  String? fontFamily,
 }) {
   return TextStyle(
-    fontFamily: AppFonts.family,
+    fontFamily: fontFamily ?? AppFonts.family,
     color: color,
     fontWeight: fontWeight,
     fontSize: fontSize,
     height: height,
   );
 }
-abstract final class AppColors {
-  /// Cool field under Liquid Glass (color blobs show through panels).
-  static const background = Color(0xFFF4F6F8);
-  static const surface = Color(0xFFF4F7FB);
-  static const surfaceElevated = Color(0xFFFFFFFF);
-  static const surfaceMuted = Color(0xFFDDE3EC);
 
-  static const primary = Color(0xFF7EAFD9);
-  static const primarySoft = Color(0xFFB7D4F0);
-  static const primaryDark = Color(0xFF5E8FBF);
-  static const onPrimarySoft = Color(0xFF2C2C2C);
+abstract final class AppColors {
+  /// Pale mist canvas — blue only on CTA / active.
+  static const background = Color(0xFFEEF3F8);
+  static const surface = Color(0xFFFFFFFF);
+  static const surfaceElevated = Color(0xFFFFFFFF);
+  static const surfaceMuted = Color(0xFFE8F1F8);
+
+  static const primary = Color(0xFF2A72E5);
+  static const primarySoft = Color(0xFFE8F1FC);
+  static const primaryDark = Color(0xFF1E46AA);
+  static const sky = Color(0xFF5EB7EB);
+  static const spark = Color(0xFFFEB231);
+  static const onPrimarySoft = Color(0xFF1E46AA);
 
   static const accent = Color(0xFFFF8C00);
   static const success = Color(0xFF2ECC40);
   static const warning = Color(0xFFB8860B);
-  static const teacher = Color(0xFF7C5CBF);
+  static const teacher = Color(0xFF9370DB);
   static const magenta = Color(0xFFE0119D);
   static const orange = Color(0xFFFF8C00);
 
-  /// Category / progress wayfinding (Educacional hue mapping).
   static const categoryBlue = primary;
   static const categoryGold = warning;
   static const categoryGreen = success;
 
-  static const text = Color(0xFF2C2C2C);
-  static const textSub = Color(0xFF6B6B6B);
-  static const textMuted = Color(0xFF8A8A8A);
+  static const text = Color(0xFF111111);
+  static const textSub = Color(0xFF494C4F);
+  static const textMuted = Color(0xFF999999);
 
-  static const border = Color(0xFFE2E2E2);
-  static const borderStrong = Color(0xFFD0D0D0);
+  static const border = Color(0xFFEFEFF1);
+  static const borderStrong = Color(0xFFE0E0E4);
 
-  static const glassFill = Color(0x38FFFFFF);
-  static const glassStroke = Color(0xE8FFFFFF);
-  static const glassShadow = Color(0x2E000000);
+  /// 꺼진 스위치의 손잡이·테두리. 흰 카드 위 4.5:1, 회색 트랙(`borderStrong`)
+  /// 위 3.4:1로 WCAG 비텍스트 대비(3:1)를 넘는다.
+  static const controlOff = Color(0xFF72767E);
+
+  /// 시트·팝업 뒤에 까는 막. 맑은 유리가 회색으로 탁해지지 않을 만큼만 옅다.
+  static const glassBarrier = Color(0x2E112850);
 }
 
-abstract final class AppShadows {
-  static const raised = [
-    BoxShadow(
-      color: Color(0xFFC2CAD6),
-      offset: Offset(10, 10),
-      blurRadius: 20,
-    ),
-    BoxShadow(
-      color: Color(0xFFFFFFFF),
-      offset: Offset(-8, -8),
-      blurRadius: 16,
-    ),
-  ];
+/// 홈 파란 무대 배경 — 165° 하늘색에서 코발트로.
+abstract final class AppGradients {
+  static const stage = LinearGradient(
+    begin: Alignment(-0.27, -1),
+    end: Alignment(0.27, 1),
+    colors: [
+      AppColors.sky,
+      AppColors.primary,
+      AppColors.primaryDark,
+    ],
+  );
+}
 
-  static const sunken = [
-    BoxShadow(
-      color: Color(0xFFC2CAD6),
-      offset: Offset(7, 7),
-      blurRadius: 14,
-      blurStyle: BlurStyle.inner,
-    ),
-    BoxShadow(
-      color: Color(0xFFFFFFFF),
-      offset: Offset(-6, -6),
-      blurRadius: 12,
-      blurStyle: BlurStyle.inner,
-    ),
-  ];
+/// 유리 프리셋 — 맑은 유리 / 무대용 유리 / 파란 유리.
+enum GlassPreset { clear, onBlue, prominent }
 
-  static const gel = [
-    BoxShadow(
-      color: Color(0xFFC2CAD6),
-      offset: Offset(10, 10),
-      blurRadius: 20,
-    ),
-    BoxShadow(
-      color: Color(0xFFFFFFFF),
-      offset: Offset(-7, -7),
-      blurRadius: 14,
-    ),
-    BoxShadow(
-      color: Color(0x387EAFD9),
-      offset: Offset(0, 10),
-      blurRadius: 18,
-    ),
-    BoxShadow(
-      color: Color(0x14000000),
-      offset: Offset(0, 2),
-      blurRadius: 6,
-    ),
-  ];
+/// 유리 한 장의 채움·흐림·테두리·그림자 값.
+@immutable
+class GlassSpec {
+  const GlassSpec({
+    required this.fill,
+    required this.blur,
+    required this.rim,
+    required this.shadows,
+    required this.topHighlight,
+  });
+
+  final Color fill;
+  final double blur;
+  final Color rim;
+  final List<BoxShadow> shadows;
+
+  /// 위쪽 안쪽 하이라이트를 그릴지 여부.
+  final bool topHighlight;
+
+  static const _clear = GlassSpec(
+    fill: Color(0x4DFFFFFF),
+    blur: 14,
+    rim: Color(0xA8FFFFFF),
+    shadows: [
+      BoxShadow(
+        color: Color(0x24112850),
+        offset: Offset(0, 8),
+        blurRadius: 24,
+      ),
+    ],
+    topHighlight: true,
+  );
+
+  static const _onBlue = GlassSpec(
+    fill: Color(0x24FFFFFF),
+    blur: 16,
+    rim: Color(0x61FFFFFF),
+    shadows: [
+      BoxShadow(
+        color: Color(0x380A1E5A),
+        offset: Offset(0, 10),
+        blurRadius: 26,
+      ),
+    ],
+    topHighlight: false,
+  );
+
+  static const _prominent = GlassSpec(
+    fill: Color(0xE02A72E5),
+    blur: 10,
+    rim: Color(0x47FFFFFF),
+    shadows: [
+      BoxShadow(
+        color: Color(0x522A72E5),
+        offset: Offset(0, 8),
+        blurRadius: 18,
+      ),
+    ],
+    topHighlight: true,
+  );
+
+  static GlassSpec of(GlassPreset preset) {
+    return switch (preset) {
+      GlassPreset.clear => _clear,
+      GlassPreset.onBlue => _onBlue,
+      GlassPreset.prominent => _prominent,
+    };
+  }
 }
 
 abstract final class AppRadii {
@@ -134,12 +176,37 @@ abstract final class AppSizes {
   static const buttonHeightKeyAction = 62.0;
 }
 
-/// Button label typography — key action uses 17/w700 to match 62px height.
+/// Button / role typography — key action uses 17/w700 to match 62px height.
 abstract final class AppTypography {
   static const button = 16.0;
   static const buttonWeight = FontWeight.w600;
   static const buttonKeyAction = 17.0;
   static const buttonKeyActionWeight = FontWeight.w700;
+
+  static const display = TextStyle(
+    fontFamily: AppFonts.display,
+    fontSize: 28,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.6,
+    height: 1.1,
+    color: AppColors.text,
+  );
+
+  static const title = TextStyle(
+    fontFamily: AppFonts.family,
+    fontSize: 20,
+    fontWeight: FontWeight.w700,
+    height: 1.22,
+    color: AppColors.text,
+  );
+
+  static const headline = TextStyle(
+    fontFamily: AppFonts.family,
+    fontSize: 24,
+    fontWeight: FontWeight.w700,
+    height: 1.22,
+    color: AppColors.text,
+  );
 }
 
 abstract final class AppButtonStyles {
@@ -160,6 +227,18 @@ abstract final class AppButtonStyles {
       shape: const StadiumBorder(),
     );
   }
+
+  /// 연파랑 주 버튼 — 탭 화면 본문.
+  static ButtonStyle soft() => filled(
+    backgroundColor: AppColors.primarySoft,
+    foregroundColor: AppColors.primaryDark,
+  );
+
+  /// 흰 주 버튼 — 홈 파란 무대 위에서만.
+  static ButtonStyle white() => filled(
+    backgroundColor: Colors.white,
+    foregroundColor: AppColors.primary,
+  );
 
   static ButtonStyle filledKeyAction({
     Color? backgroundColor,
@@ -292,7 +371,8 @@ ThemeData buildAppTheme() {
   ).copyWith(
     headlineLarge: _appTextStyle(
       color: AppColors.text,
-      fontWeight: FontWeight.w800,
+      fontWeight: FontWeight.w700,
+      fontFamily: AppFonts.display,
     ),
     titleLarge: _appTextStyle(
       color: AppColors.text,
@@ -355,15 +435,15 @@ ThemeData buildAppTheme() {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: AppButtonStyles.filled(
-        backgroundColor: AppColors.primarySoft,
-        foregroundColor: AppColors.onPrimarySoft,
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: AppColors.text,
-        side: const BorderSide(color: AppColors.glassStroke),
-        backgroundColor: const Color(0x66FFFFFF),
+        side: const BorderSide(color: AppColors.border),
+        backgroundColor: Colors.white,
         elevation: 0,
         minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
@@ -376,14 +456,14 @@ ThemeData buildAppTheme() {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: const Color(0x66FFFFFF),
+      fillColor: Colors.white,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadii.pill),
-        borderSide: const BorderSide(color: AppColors.glassStroke),
+        borderSide: const BorderSide(color: AppColors.border),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadii.pill),
-        borderSide: const BorderSide(color: AppColors.glassStroke),
+        borderSide: const BorderSide(color: AppColors.border),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadii.pill),
@@ -418,30 +498,36 @@ ThemeData buildAppTheme() {
       linearTrackColor: AppColors.surfaceMuted,
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: Colors.white.withValues(alpha: 0.55),
+      backgroundColor: Colors.white,
       selectedColor: AppColors.primarySoft,
       labelStyle: _appTextStyle(
         color: AppColors.text,
         fontWeight: FontWeight.w600,
         fontSize: 12,
       ),
-      side: const BorderSide(color: AppColors.glassStroke),
+      side: const BorderSide(color: AppColors.border),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadii.pill),
       ),
     ),
+    // 스위치는 흰 카드 위에 놓인다. 꺼짐은 회색 트랙 위 진한 회색 손잡이에, 같은
+    // 회색 테두리로 트랙 가장자리를 그려 둘 다 3:1을 넘긴다(Material 3 기본과 같은 짜임).
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith((states) {
         return states.contains(WidgetState.selected)
             ? AppColors.primary
-            : Colors.white;
+            : AppColors.controlOff;
       }),
       trackColor: WidgetStateProperty.resolveWith((states) {
         return states.contains(WidgetState.selected)
             ? AppColors.primarySoft
-            : const Color(0x66FFFFFF);
+            : AppColors.borderStrong;
       }),
-      trackOutlineColor: WidgetStateProperty.all(AppColors.glassStroke),
+      trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+        return states.contains(WidgetState.selected)
+            ? Colors.transparent
+            : AppColors.controlOff;
+      }),
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: Colors.transparent,
@@ -466,12 +552,18 @@ ThemeData buildAppTheme() {
       }),
     ),
     dividerTheme: const DividerThemeData(color: AppColors.border),
+    // 시트와 팝업은 맑은 유리(흰색 30%)라, 기본 검정 54% 막 위에서는 회색
+    // (#989A9F)이 되어 글자 대비가 3:1로 떨어진다. 옅은 남색 막을 깐다.
     dialogTheme: DialogThemeData(
       backgroundColor: AppColors.surfaceElevated,
       surfaceTintColor: Colors.transparent,
+      barrierColor: AppColors.glassBarrier,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadii.lg),
       ),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      modalBarrierColor: AppColors.glassBarrier,
     ),
   );
 }

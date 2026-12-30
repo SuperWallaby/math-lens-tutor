@@ -7,10 +7,11 @@ import '../services/api_client.dart';
 import '../theme/app_design_system.dart';
 import '../utils/network_thumbnail_cache.dart';
 import 'app_card.dart';
-import 'glass.dart';
 import 'mixed_math_text.dart';
+import 'page_stage.dart';
 import 'parent_tab_scaffold.dart';
 import 'skeleton_box.dart';
+import '../theme/app_icons.dart';
 
 const gradeBandLabels = [
   '초1~2',
@@ -287,9 +288,9 @@ class _ConceptRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (icon, color) = switch (item.status) {
-      'weak' => (Icons.circle, AppColors.accent),
-      'strong' => (Icons.circle, AppColors.success),
-      _ => (Icons.circle, AppColors.warning),
+      'weak' => (AppIcons.dot, AppColors.accent),
+      'strong' => (AppIcons.dot, AppColors.success),
+      _ => (AppIcons.dot, AppColors.warning),
     };
 
     return Row(
@@ -320,89 +321,6 @@ class _ConceptRow extends StatelessWidget {
   }
 }
 
-class MissionCard extends StatelessWidget {
-  const MissionCard({
-    super.key,
-    required this.mission,
-    required this.onTap,
-  });
-
-  final TodayMission mission;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.primary.withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(AppRadii.lg),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadii.lg),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadii.lg),
-            border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.flag_circle_outlined,
-                    size: 16,
-                    color: AppColors.primary,
-                  ),
-                  const SizedBox(width: 6),
-                  const Text(
-                    '지금 바로 도전',
-                    style: TextStyle(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                mission.title,
-                style: const TextStyle(
-                  color: AppColors.text,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                  height: 1.35,
-                ),
-              ),
-              if (mission.subtitle.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text(
-                  mission.subtitle,
-                  style: const TextStyle(color: AppColors.textSub, fontSize: 13),
-                ),
-              ],
-              const SizedBox(height: 14),
-              FilledButton(
-                onPressed: onTap,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(44),
-                  backgroundColor: AppColors.primary,
-                ),
-                child: Text(
-                  mission.remainingCount > 0
-                      ? '지금 풀기 (${mission.remainingCount}개 남음) →'
-                      : '지금 풀기 →',
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class WeeklyTrendChart extends StatelessWidget {
   const WeeklyTrendChart({super.key, required this.points});
 
@@ -425,7 +343,7 @@ class WeeklyTrendChart extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.show_chart_rounded, size: 18, color: AppColors.text),
+              Icon(AppIcons.chart, size: 18, color: AppColors.text),
               const SizedBox(width: 8),
               const Text(
                 '정답률 추이',
@@ -498,10 +416,14 @@ class GradeBandTabBar extends StatelessWidget {
     super.key,
     required this.selectedIndex,
     required this.onSelected,
+    this.onStage = false,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onSelected;
+
+  /// 파란 무대 위에 놓일 때: 유리 알약, 고른 것은 흰색 + 진파랑 글자.
+  final bool onStage;
 
   @override
   Widget build(BuildContext context) {
@@ -513,28 +435,41 @@ class GradeBandTabBar extends StatelessWidget {
         separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           final selected = selectedIndex == index;
-          return Material(
-            color: Colors.transparent,
-            child: InkWell(
+          if (onStage) {
+            return StagePill(
+              label: gradeBandLabels[index],
+              selected: selected,
               onTap: () => onSelected(index),
-              borderRadius: BorderRadius.circular(AppRadii.pill),
-              child: Ink(
-                height: 40,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: BoxDecoration(
-                  color: selected ? AppColors.primary : AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
-                  border: Border.all(
-                    color: selected ? AppColors.primary : AppColors.border,
+            );
+          }
+          // 탭 화면에서 파란 채움은 가운데 카메라 하나뿐이라, 선택은 연파랑 + 진한 파랑 글자.
+          return Semantics(
+            selected: selected,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () => onSelected(index),
+                borderRadius: BorderRadius.circular(AppRadii.pill),
+                child: Ink(
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: selected ? AppColors.primarySoft : AppColors.surface,
+                    borderRadius: BorderRadius.circular(AppRadii.pill),
+                    border: Border.all(
+                      color: selected ? AppColors.primarySoft : AppColors.border,
+                    ),
                   ),
-                ),
-                child: Center(
-                  child: Text(
-                    gradeBandLabels[index],
-                    style: TextStyle(
-                      color: selected ? Colors.white : AppColors.textSub,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
+                  child: Center(
+                    child: Text(
+                      gradeBandLabels[index],
+                      style: TextStyle(
+                        color: selected
+                            ? AppColors.primaryDark
+                            : AppColors.textSub,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ),
@@ -584,7 +519,7 @@ class CurriculumProgressList extends StatelessWidget {
           AppCard(
             child: Column(
               children: [
-                Icon(Icons.menu_book_rounded, size: 36, color: AppColors.primary),
+                Icon(AppIcons.book, size: 36, color: AppColors.primary),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
                   '$gradeLabel 교육과정',
@@ -668,24 +603,24 @@ typedef _UnitStatusStyle = ({IconData icon, Color color, String label});
 _UnitStatusStyle _unitStatusStyle(String status) {
   return switch (status) {
     'done' => (
-        icon: Icons.check_circle_rounded,
+        icon: AppIcons.checkCircleFill,
         color: AppColors.success,
         label: '완료',
       ),
     'weak' => (
-        icon: Icons.flag_rounded,
+        icon: AppIcons.flagFill,
         color: AppColors.accent,
         label: '보완 필요',
       ),
     'learning' => (
-        icon: Icons.auto_stories_rounded,
+        icon: AppIcons.bookOpen,
         color: AppColors.warning,
         label: '학습 중',
       ),
     _ => (
-        icon: Icons.play_arrow_rounded,
+        icon: AppIcons.play,
         color: AppColors.primary,
-        label: '미시작',
+        label: '시작 전',
       ),
   };
 }
@@ -772,7 +707,7 @@ class _UnitCard extends StatelessWidget {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(AppRadii.pill),
                   child: LinearProgressIndicator(
-                    value: progressValue > 0 ? progressValue : null,
+                    value: progressValue,
                     minHeight: 8,
                     backgroundColor: AppColors.surfaceMuted,
                     color: style.color,
@@ -808,7 +743,7 @@ class _UnitCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 2),
                   const Icon(
-                    Icons.chevron_right_rounded,
+                    AppIcons.chevronRight,
                     color: AppColors.primary,
                     size: 22,
                   ),
@@ -918,7 +853,7 @@ class ParentSubmissionHeroImage extends StatelessWidget {
             height: 120,
             child: Center(
               child: Icon(
-                Icons.broken_image_outlined,
+                AppIcons.image,
                 color: AppColors.textMuted.withValues(alpha: 0.7),
                 size: 36,
               ),
@@ -949,7 +884,7 @@ class _ParentSubmissionThumbnail extends StatelessWidget {
                 color: AppColors.primary.withValues(alpha: 0.08),
                 alignment: Alignment.center,
                 child: Icon(
-                  Icons.image_outlined,
+                  AppIcons.image,
                   color: AppColors.primary.withValues(alpha: 0.55),
                   size: 24,
                 ),
@@ -963,7 +898,7 @@ class _ParentSubmissionThumbnail extends StatelessWidget {
                   color: AppColors.primary.withValues(alpha: 0.08),
                   alignment: Alignment.center,
                   child: Icon(
-                    Icons.broken_image_outlined,
+                    AppIcons.image,
                     color: AppColors.primary.withValues(alpha: 0.55),
                     size: 24,
                   ),
@@ -1151,7 +1086,7 @@ class ParentActionList extends StatelessWidget {
     if (items.isEmpty) {
       if (emptyTitle == null) return const SizedBox.shrink();
       return ParentEmptyHintCard(
-        icon: Icons.check_circle_outline_rounded,
+        icon: AppIcons.checkCircle,
         title: emptyTitle!,
         body: emptyBody ?? '',
         accent: AppColors.success,
@@ -1212,8 +1147,7 @@ class ParentCoachingCardWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassPanel(
-      tone: GlassTone.blue,
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1247,15 +1181,18 @@ class ParentCoachingCardWidget extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 12),
-          GlassPanel(
-            tone: GlassTone.sunken,
+          // 흰 카드 안의 채점 포인트 상자: 연파랑 평평한 칸.
+          Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            borderRadius: BorderRadius.circular(AppRadii.pill),
+            decoration: BoxDecoration(
+              color: AppColors.primarySoft,
+              borderRadius: BorderRadius.circular(AppRadii.md),
+            ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Icon(
-                  Icons.flag_outlined,
+                  AppIcons.flag,
                   size: 16,
                   color: AppColors.primaryDark,
                 ),

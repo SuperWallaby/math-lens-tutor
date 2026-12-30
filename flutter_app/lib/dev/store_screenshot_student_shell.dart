@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../models/app_models.dart';
+import '../screens/settings_screen.dart';
 import '../screens/student_hub_screen.dart';
 import '../screens/student_progress_screen.dart';
 import '../screens/student_training_screen.dart';
-import '../screens/upload_screen.dart';
 import '../services/api_client.dart';
 import '../services/oauth_service.dart';
 import '../widgets/glass.dart';
 import 'design_review_data.dart';
+import '../theme/app_icons.dart';
 
 /// 학생 AppShell + 하단 탭 — 스토어 스크린샷용.
 class StoreScreenshotStudentShell extends StatefulWidget {
@@ -65,12 +66,7 @@ class _StoreScreenshotStudentShellState
         oauthService: widget.oauthService,
         demoProfile: hubProfile,
         demoSubmissions: hubSubmissions,
-        demoIsGuest: widget.hubFirstVisit,
-        matchPinPreview: true,
-      ),
-      UploadScreen(
-        apiClient: widget.apiClient,
-        embeddedInShell: true,
+        demoIsGuest: false,
       ),
       StudentTrainingScreen(
         apiClient: widget.apiClient,
@@ -82,27 +78,34 @@ class _StoreScreenshotStudentShellState
         demoProfile: progressProfile,
         demoInitialGradeTab: progressTab,
       ),
+      SettingsScreen(
+        apiClient: widget.apiClient,
+        oauthService: widget.oauthService,
+      ),
     ];
 
     return Scaffold(
+      extendBody: true,
       backgroundColor: Colors.transparent,
       body: GlassAtmosphere(
-        child: SafeArea(
-          child: IndexedStack(
-            index: _index,
-            children: tabs,
-          ),
-        ),
+        child: IndexedStack(index: _index, children: tabs),
       ),
       bottomNavigationBar: GlassTabBar(
         selectedIndex: _index,
         onSelected: (value) => setState(() => _index = value),
-        labels: const ['홈', '업로드', '훈련', '성장'],
+        onCenterAction: () {},
+        labels: const ['홈', '훈련', '성장', '설정'],
         icons: const [
-          Icons.home_outlined,
-          Icons.photo_camera_outlined,
-          Icons.edit_note_outlined,
-          Icons.menu_book_outlined,
+          AppIcons.home,
+          AppIcons.training,
+          AppIcons.growth,
+          AppIcons.settings,
+        ],
+        selectedIcons: const [
+          AppIcons.homeFill,
+          AppIcons.trainingFill,
+          AppIcons.growthFill,
+          AppIcons.settingsFill,
         ],
       ),
     );

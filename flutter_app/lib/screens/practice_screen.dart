@@ -8,6 +8,7 @@ import '../services/api_client.dart';
 import '../utils/choice_label_format.dart';
 import '../utils/problem_answer_format.dart';
 import '../utils/problem_set_pdf.dart';
+import '../widgets/app_card.dart';
 import '../widgets/bouncing_ellipsis_text.dart';
 import '../widgets/glass.dart';
 import '../widgets/problem_answer_input.dart';
@@ -15,6 +16,7 @@ import '../widgets/question_view.dart';
 import '../widgets/mixed_math_text.dart';
 import 'loop_result_screen.dart';
 import '../theme/app_design_system.dart';
+import '../theme/app_icons.dart';
 
 class PracticeScreen extends StatefulWidget {
   const PracticeScreen({
@@ -88,7 +90,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
     if (hasProgress) {
       final ok = await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => GlassDialog(
           title: Text(harder ? '더 어려운 문제로 바꿀까요?' : '새로운 문제를 받을까요?'),
           content: Text(
             harder
@@ -205,7 +207,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
     return [
       _practiceMenuItem(
         value: 'new_set',
-        icon: Icons.refresh_rounded,
+        icon: AppIcons.refresh,
         iconColor: AppColors.primary,
         iconBackground: AppColors.primary.withValues(alpha: 0.1),
         title: '새로운 문제받기',
@@ -213,7 +215,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
       ),
       _practiceMenuItem(
         value: 'harder_problem',
-        icon: Icons.trending_up_rounded,
+        icon: AppIcons.trendingUp,
         iconColor: AppColors.accent,
         iconBackground: AppColors.accent.withValues(alpha: 0.12),
         title: '더 어려운 문제로 교체',
@@ -221,7 +223,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
       ),
       _practiceMenuItem(
         value: 'save_pdf',
-        icon: Icons.picture_as_pdf_outlined,
+        icon: AppIcons.pdf,
         iconColor: AppColors.textSub,
         iconBackground: AppColors.surfaceMuted,
         title: '저장하기',
@@ -346,7 +348,6 @@ class _PracticeScreenState extends State<PracticeScreen> {
         !widget.reviewMode && current != null && !hasSubmittedCurrent;
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
       appBar: widget.matchPinPreview
           ? null
           : AppBar(
@@ -378,13 +379,13 @@ class _PracticeScreenState extends State<PracticeScreen> {
                 else if (widget.liteMode)
                   IconButton(
                     onPressed: _exportPdf,
-                    icon: const Icon(Icons.picture_as_pdf_outlined),
+                    icon: const Icon(AppIcons.pdf),
                     tooltip: 'PDF로 저장',
                   )
                 else ...[
                   PopupMenuButton<String>(
                     tooltip: '문제 메뉴',
-                    icon: const Icon(Icons.more_vert_rounded),
+                    icon: const Icon(AppIcons.more),
                     position: PopupMenuPosition.under,
                     offset: const Offset(0, 12),
                     constraints: const BoxConstraints(minWidth: 272),
@@ -435,13 +436,11 @@ class _PracticeScreenState extends State<PracticeScreen> {
                       Center(
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 160),
-                          child: GlassPanel(
-                            tone: GlassTone.blue,
+                          child: AppCard(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 16,
                               vertical: 8,
                             ),
-                            borderRadius: BorderRadius.circular(AppRadii.pill),
                             child: Text(
                               '훈련 ${_currentIndex + 1} / $total',
                               textAlign: TextAlign.center,
@@ -501,11 +500,20 @@ class _PracticeScreenState extends State<PracticeScreen> {
                         !widget.reviewMode &&
                         _isSetComplete) ...[
                       const SizedBox(height: 16),
-                      FilledButton.icon(
-                        onPressed: _openLoopResult,
-                        icon: const Icon(Icons.flag_rounded),
-                        label: const Text('세트 결과 보기'),
-                      ),
+                      // 마지막 문제에서는 이 버튼이 화면의 주 행동이다. 중간 문제에서는
+                      // 「다음 문제」가 파란 유리 주 버튼이므로 이 버튼은 보조로 둔다.
+                      if (_currentIndex >= total - 1)
+                        GlassPrimaryButton(
+                          onPressed: _openLoopResult,
+                          icon: AppIcons.flagFill,
+                          label: '세트 결과 보기',
+                        )
+                      else
+                        OutlinedButton.icon(
+                          onPressed: _openLoopResult,
+                          icon: const Icon(AppIcons.flagFill),
+                          label: const Text('세트 결과 보기'),
+                        ),
                     ],
                     if (showSubmitBar) const SizedBox(height: 8),
                   ],
@@ -544,7 +552,7 @@ class _PracticeSubmitBar extends StatelessWidget {
         TabletLayout.pagePadding(context).right,
         AppSpacing.lg,
       ),
-      child: GlassButton(
+      child: GlassPrimaryButton(
         onPressed: submitting ? null : onSubmit,
         label: submitting ? '채점 중' : '답안 제출',
       ),
@@ -591,7 +599,7 @@ class _ProblemCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        GlassPanel(
+        AppCard(
           padding: const EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -637,9 +645,12 @@ class _ProblemCard extends StatelessWidget {
           ),
           if (onNext != null) ...[
             const SizedBox(height: 24),
-            GlassButton(
-              onPressed: onNext,
-              label: '다음 문제',
+            SizedBox(
+              width: double.infinity,
+              child: GlassPrimaryButton(
+                onPressed: onNext,
+                label: '다음 문제',
+              ),
             ),
           ] else if (index + 1 >= total) ...[
             const SizedBox(height: 16),
@@ -656,7 +667,7 @@ class _ProblemCard extends StatelessWidget {
             for (final choice in problem.choices)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: GlassChoice(
+                child: AppChoiceTile(
                   selected: answer == choice.id,
                   onTap: () => onAnswerChanged(choice.id),
                   label: MixedMathText(
@@ -679,13 +690,16 @@ class _ProblemCard extends StatelessWidget {
             ),
           if (showInlineSubmit) ...[
             const SizedBox(height: 16),
-            GlassButton(
-              onPressed: reviewMode
-                  ? (onNext ?? () {})
-                  : (submitting ? null : onSubmit),
-              label: reviewMode
-                  ? '다음 문제'
-                  : (submitting ? '채점 중' : '답안 제출'),
+            SizedBox(
+              width: double.infinity,
+              child: GlassPrimaryButton(
+                onPressed: reviewMode
+                    ? (onNext ?? () {})
+                    : (submitting ? null : onSubmit),
+                label: reviewMode
+                    ? '다음 문제'
+                    : (submitting ? '채점 중' : '답안 제출'),
+              ),
             ),
           ],
         ],
@@ -802,7 +816,7 @@ class _SubmittedBanner extends StatelessWidget {
           child: Row(
             children: [
               Icon(
-                ok ? Icons.check_circle_rounded : Icons.cancel_rounded,
+                ok ? AppIcons.checkCircleFill : AppIcons.closeCircleFill,
                 color: ok ? AppColors.success : AppColors.accent,
                 size: 22,
               ),

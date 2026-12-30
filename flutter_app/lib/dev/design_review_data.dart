@@ -122,8 +122,22 @@ List<CurriculumUnitProgress> _m1Units({bool withProgress = false}) => [
     ];
 
 
+/// 디자인 리뷰 화면에 쓰는 고정 날짜(2026-10-17 토요일).
+final designReviewToday = DateTime(2026, 10, 17);
+
+/// 디자인 리뷰 화면에 쓰는 학생 사용자.
+AppUser designReviewUser() => const AppUser(
+      id: 'design_review_user',
+      displayName: '지민',
+      profileComplete: true,
+      role: AppUserRole.student,
+      grade: '중1',
+      organizationName: '한빛중학교',
+    );
+
 LearningProfile designReviewProfileFirstVisit() {
   final e12 = _e12Units();
+  final m1 = _m1Units();
   return LearningProfile(
     grade: '초1',
     insight: const LearningInsight(
@@ -145,7 +159,7 @@ LearningProfile designReviewProfileFirstVisit() {
     strongConcepts: const [],
     weeklyTrend: const [],
     curriculumUnits: e12,
-    curriculumByBand: {'e12': e12},
+    curriculumByBand: {'e12': e12, 'm1': m1},
     chainWarning: null,
     parentActions: const [],
     weeklyReport: const WeeklyReport(
@@ -264,6 +278,39 @@ LearningProfile designReviewProfileGradeM1() {
       unitMastery: [],
     ),
     training: TrainingSnapshot.empty,
+  );
+}
+
+/// 문제는 풀었는데 올린 숙제도 이어서 풀 세트도 없는 학생(홈 아래가 비지 않는지 보는 용).
+LearningProfile designReviewProfileNoUploads() {
+  final p = designReviewProfileReturning();
+  return LearningProfile(
+    grade: p.grade,
+    insight: p.insight,
+    stats: p.stats,
+    conceptStatus: p.conceptStatus,
+    strongConcepts: p.strongConcepts,
+    weeklyTrend: p.weeklyTrend,
+    curriculumUnits: p.curriculumUnits,
+    curriculumByBand: p.curriculumByBand,
+    parentActions: p.parentActions,
+    weeklyReport: p.weeklyReport,
+    training: const TrainingSnapshot(
+      available: true,
+      hasLearningData: true,
+      headline: '',
+      description: '',
+      focusConcepts: ['제곱근', '실수', '수직선'],
+      focusItems: [
+        TrainingFocusItem(concept: '제곱근', missScore: 3, status: 'weak', label: '복습 필요'),
+        TrainingFocusItem(concept: '실수', missScore: 2, status: 'weak', label: '복습 필요'),
+        TrainingFocusItem(concept: '수직선', missScore: 2, status: 'weak', label: '복습 필요'),
+      ],
+      activeSetId: null,
+      remainingCount: 0,
+      totalMisses: 7,
+      relearnedCount: 1,
+    ),
   );
 }
 
@@ -653,6 +700,16 @@ ProblemAttempt designReviewAttemptWrong() {
   );
 }
 
+/// 첫 로그인 직후처럼 추천 문제가 하나도 없는 훈련 피드.
+TrainingFeedResponse designReviewTrainingFeedEmpty() {
+  return const TrainingFeedResponse(
+    source: 'precomputed',
+    updatedAt: '2026-10-17T00:00:00Z',
+    refreshPending: false,
+    items: [],
+  );
+}
+
 TrainingFeedResponse designReviewTrainingFeed() {
   return const TrainingFeedResponse(
     source: 'precomputed',
@@ -697,6 +754,8 @@ TrainingFeedResponse designReviewTrainingFeed() {
 const designReviewCaptureKeys = [
   'student_hub__first_visit',
   'student_hub__returning',
+  'student_hub__guest',
+  'student_hub__no_uploads',
   'upload__idle',
   'analysis__analyzing',
   'analysis__result_weak',
@@ -707,4 +766,7 @@ const designReviewCaptureKeys = [
   'student_progress__grade_e12',
   'student_progress__grade_m1',
   'student_progress__chain_warning',
+  'student_progress__empty',
+  'student_training__empty',
+  'student_training__feed',
 ];

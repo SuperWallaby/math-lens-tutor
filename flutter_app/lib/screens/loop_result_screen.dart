@@ -6,12 +6,14 @@ import '../services/api_client.dart';
 import '../utils/choice_label_format.dart';
 import '../utils/problem_answer_format.dart';
 import '../widgets/app_card.dart';
+import '../widgets/glass.dart';
 import '../widgets/hero_icon_3d.dart';
 import '../widgets/learning_profile_widgets.dart';
 import '../widgets/mixed_math_text.dart';
 import 'practice_screen.dart';
 import 'stuck_help_screen.dart';
 import '../theme/app_design_system.dart';
+import '../theme/app_icons.dart';
 
 class LoopResultScreen extends StatefulWidget {
   const LoopResultScreen({
@@ -178,13 +180,11 @@ class _LoopResultScreenState extends State<LoopResultScreen> {
   }
 
   void _openProblemReviewSheet(_ProblemResult item) {
-    showModalBottomSheet<void>(
+    showGlassSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.lg)),
-      ),
+      // 시트 안에서 손잡이를 직접 그린다.
+      showDragHandle: false,
       builder: (ctx) {
         return DraggableScrollableSheet(
           expand: false,
@@ -218,7 +218,8 @@ class _LoopResultScreenState extends State<LoopResultScreen> {
                       ),
                       IconButton(
                         onPressed: () => Navigator.pop(ctx),
-                        icon: const Icon(Icons.close_rounded),
+                        tooltip: '닫기',
+                        icon: const Icon(AppIcons.close),
                       ),
                     ],
                   ),
@@ -291,22 +292,14 @@ class _LoopResultScreenState extends State<LoopResultScreen> {
                 ),
               ],
               const SizedBox(height: AppSpacing.lg),
+              // 탭바 없는 전체 화면 흐름의 주 버튼은 파란 유리 하나. 불러오는 동안은
+              // 꺼 두어 두 번 눌리지 않게 한다.
               SizedBox(
                 width: double.infinity,
-                child: FilledButton.icon(
+                child: GlassPrimaryButton(
                   onPressed: _retryLoading ? null : _retry,
-                  icon: _retryLoading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.refresh_rounded),
-                  label: Text(_retryLoading ? '새 문제 불러오는 중…' : '새 문제로 다시 도전'),
-                  style: FilledButton.styleFrom(
-                    minimumSize:
-                        const Size.fromHeight(AppSizes.buttonHeightKeyAction),
-                  ),
+                  icon: _retryLoading ? null : AppIcons.refresh,
+                  label: _retryLoading ? '새 문제 불러오는 중…' : '새 문제로 다시 도전',
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -569,7 +562,7 @@ class _ProblemResultCard extends StatelessWidget {
                       alignment: Alignment.centerRight,
                       child: TextButton.icon(
                         onPressed: onView,
-                        icon: const Icon(Icons.visibility_outlined, size: 16),
+                        icon: const Icon(AppIcons.eye, size: 16),
                         label: const Text('풀이 보기'),
                         style: TextButton.styleFrom(
                           foregroundColor: AppColors.primary,
@@ -680,18 +673,18 @@ class _ReviewChoiceTile extends StatelessWidget {
     Color borderColor = AppColors.borderStrong;
     Color background = AppColors.surface;
     Color iconColor = AppColors.textMuted;
-    IconData icon = Icons.radio_button_unchecked;
+    IconData icon = AppIcons.radioOff;
 
     if (isCorrectChoice) {
       borderColor = AppColors.success.withValues(alpha: 0.45);
       background = AppColors.success.withValues(alpha: 0.08);
       iconColor = AppColors.success;
-      icon = Icons.check_circle_outline_rounded;
+      icon = AppIcons.checkCircle;
     } else if (isSelected) {
       borderColor = AppColors.accent.withValues(alpha: 0.4);
       background = AppColors.accent.withValues(alpha: 0.06);
       iconColor = AppColors.accent;
-      icon = Icons.radio_button_checked;
+      icon = AppIcons.radioOn;
     }
 
     return Container(

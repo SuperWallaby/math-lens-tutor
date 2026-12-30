@@ -5,6 +5,7 @@ import '../screens/loop_result_screen.dart';
 import '../screens/practice_screen.dart';
 import '../screens/student_hub_screen.dart';
 import '../screens/student_progress_screen.dart';
+import '../screens/student_training_screen.dart';
 import '../screens/upload_screen.dart';
 import '../services/api_client.dart';
 import '../services/oauth_service.dart';
@@ -24,10 +25,10 @@ class DesignReviewShell extends StatelessWidget {
   final ApiClient apiClient;
   final OAuthService oauthService;
 
-  Widget _scaffold(Widget body) {
+  Widget _fullBleed(Widget body) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: SafeArea(child: body),
+      body: body,
     );
   }
 
@@ -36,7 +37,11 @@ class DesignReviewShell extends StatelessWidget {
     final parsed = parseDesignReviewKey(reviewKey);
     switch (parsed.screen) {
       case 'student_hub':
-        return _scaffold(_studentHub(parsed.state));
+        // 파란 무대가 위쪽 안전 영역까지 채우므로 SafeArea로 감싸지 않는다.
+        return Scaffold(
+          backgroundColor: AppColors.background,
+          body: _studentHub(parsed.state),
+        );
       case 'upload':
         return _upload(parsed.state);
       case 'analysis':
@@ -49,8 +54,11 @@ class DesignReviewShell extends StatelessWidget {
           problemSet: designReviewStuckProblemSet(),
           feedback: designReviewStuckFeedback(),
         );
+      // 탭 화면도 파란 무대가 위쪽 안전 영역까지 채우므로 SafeArea로 감싸지 않는다.
       case 'student_progress':
-        return _scaffold(_studentProgress(parsed.state));
+        return _fullBleed(_studentProgress(parsed.state));
+      case 'student_training':
+        return _fullBleed(_studentTraining(parsed.state));
       default:
         return Scaffold(
           body: Center(
@@ -71,6 +79,8 @@ class DesignReviewShell extends StatelessWidget {
   }
 
   Widget _studentHub(String state) {
+    final user = designReviewUser();
+    final today = designReviewToday;
     switch (state) {
       case 'returning':
         return StudentHubScreen(
@@ -78,7 +88,30 @@ class DesignReviewShell extends StatelessWidget {
           oauthService: oauthService,
           demoProfile: designReviewProfileReturning(),
           demoSubmissions: designReviewSubmissionsRecent(),
+          demoIsGuest: false,
+          demoUser: user,
+          demoToday: today,
+        );
+      case 'guest':
+        return StudentHubScreen(
+          apiClient: apiClient,
+          oauthService: oauthService,
+          demoProfile: designReviewProfileReturning(),
+          demoSubmissions: designReviewSubmissionsRecent(),
           demoIsGuest: true,
+          demoUser: user,
+          demoToday: today,
+        );
+      case 'no_uploads':
+        return StudentHubScreen(
+          apiClient: apiClient,
+          oauthService: oauthService,
+          demoProfile: designReviewProfileNoUploads(),
+          demoSubmissions: designReviewSubmissionsEmpty(),
+          demoIsGuest: false,
+          demoUser: user,
+          demoToday: today,
+          onOpenTraining: () {},
         );
       case 'first_visit':
       default:
@@ -87,6 +120,9 @@ class DesignReviewShell extends StatelessWidget {
           oauthService: oauthService,
           demoProfile: designReviewProfileFirstVisit(),
           demoSubmissions: designReviewSubmissionsEmpty(),
+          demoIsGuest: false,
+          demoUser: user,
+          demoToday: today,
         );
     }
   }
@@ -147,8 +183,32 @@ class DesignReviewShell extends StatelessWidget {
     }
   }
 
+  Widget _studentTraining(String state) {
+    switch (state) {
+      case 'feed':
+        return StudentTrainingScreen(
+          apiClient: apiClient,
+          demoProfile: designReviewProfileReturning(),
+          demoFeed: designReviewTrainingFeed(),
+        );
+      case 'empty':
+      default:
+        return StudentTrainingScreen(
+          apiClient: apiClient,
+          demoProfile: designReviewProfileFirstVisit(),
+          demoFeed: designReviewTrainingFeedEmpty(),
+        );
+    }
+  }
+
   Widget _studentProgress(String state) {
     switch (state) {
+      case 'empty':
+        return StudentProgressScreen(
+          apiClient: apiClient,
+          demoProfile: designReviewProfileFirstVisit(),
+          demoInitialGradeTab: 3,
+        );
       case 'grade_e12':
         return StudentProgressScreen(
           apiClient: apiClient,

@@ -15,6 +15,7 @@ import '../widgets/skeleton_box.dart';
 import '../widgets/skeleton_lines.dart';
 import 'practice_screen.dart';
 import '../theme/app_design_system.dart';
+import '../theme/app_icons.dart';
 
 const String _weakConceptPlaceholderLegacy = '사진만으로는 부족한 개념을 특정하기 어렵습니다.';
 const String _recommendedFocusPlaceholderLegacy =
@@ -258,7 +259,6 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   Widget build(BuildContext context) {
     if (_error != null) {
       return Scaffold(
-        backgroundColor: Colors.transparent,
         appBar: AppBar(title: const Text('AI 풀이 분석')),
         body: GlassAtmosphere(
           child: SafeArea(
@@ -269,9 +269,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 children: [
                   Text(_error!, style: const TextStyle(color: AppColors.accent)),
                   const SizedBox(height: 16),
-                  FilledButton(
+                  GlassPrimaryButton(
+                    label: '돌아가기',
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('돌아가기'),
                   ),
                 ],
               ),
@@ -309,7 +309,6 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     final networkImageUrl = _resolveSubmissionImageUrl();
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
       appBar: widget.matchPinPreview
           ? null
           : AppBar(
@@ -362,16 +361,16 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   ),
                 ),
                 const SizedBox(height: 18),
-                GlassInfoRow(
-                  icon: Icons.show_chart_outlined,
+                AppInfoRow(
+                  icon: AppIcons.chart,
                   title: '약한 유형',
                   subtitle: weakShown.isNotEmpty
                       ? weakShown.first
                       : '아직 유형을 좁히는 중',
                 ),
                 const SizedBox(height: 10),
-                GlassInfoRow(
-                  icon: Icons.gps_fixed_rounded,
+                AppInfoRow(
+                  icon: AppIcons.target,
                   title: '추천 훈련',
                   subtitle: focusShown.isNotEmpty
                       ? focusShown.first
@@ -379,7 +378,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 ),
                 const SizedBox(height: 18),
                 if (similarReady)
-                  GlassButton(
+                  GlassPrimaryButton(
                     label: '비슷한 문제 풀기',
                     onPressed: () {
                       final set = _problemSet;
@@ -396,12 +395,13 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                     },
                   )
                 else
-                  const GlassButton(label: '비슷한 문제 풀기', onPressed: null),
+                  const GlassPrimaryButton(label: '비슷한 문제 풀기', onPressed: null),
                 const SizedBox(height: 10),
-                GlassButton(
-                  label: '홈으로',
-                  primary: false,
-                  onPressed: () => Navigator.of(context).pop(),
+                OutlinedButton(
+                  // 카메라 → 업로드 → 분석으로 쌓였으니, 한 장만 닫으면 업로드 화면이다.
+                  onPressed: () =>
+                      Navigator.of(context).popUntil((r) => r.isFirst),
+                  child: const Text('홈으로'),
                 ),
                 if (widget.matchPinPreview) const SizedBox(height: 24),
                 if (!widget.matchPinPreview) const SizedBox(height: 22),
@@ -709,10 +709,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
               ],
               const SizedBox(height: 18),
               if (similarReady) ...[
-                GlassButton(
-                  label: '유사문제 PDF로 받기',
-                  primary: false,
-                  icon: Icons.picture_as_pdf_outlined,
+                OutlinedButton.icon(
+                  icon: const Icon(AppIcons.pdf, size: 18),
+                  label: const Text('유사문제 PDF로 받기'),
                   onPressed: () async {
                     final set = _problemSet;
                     if (set == null) return;
@@ -731,7 +730,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 ),
                 if (!tutorReady) ...[
                   const SizedBox(height: 12),
-                  GlassButton(
+                  GlassPrimaryButton(
                     label: '비슷한 문제 풀기',
                     onPressed: () {
                       final set = _problemSet;
@@ -816,6 +815,7 @@ class _AnswerBox extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surfaceElevated,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

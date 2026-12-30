@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-05-26T15:39:45.638Z",
+  "capturedAt": "2026-10-20T07:34:04.950Z",
   "items": [
     {
       "key": "student_hub__first_visit",
@@ -10,6 +10,11 @@
       "key": "student_hub__returning",
       "url": "http://127.0.0.1:8080/?design_review=student_hub__returning",
       "file": "design-review/captures/student_hub/returning.png"
+    },
+    {
+      "key": "student_hub__guest",
+      "url": "http://127.0.0.1:8080/?design_review=student_hub__guest",
+      "file": "design-review/captures/student_hub/guest.png"
     },
     {
       "key": "upload__idle",
@@ -60,6 +65,21 @@
       "key": "student_progress__chain_warning",
       "url": "http://127.0.0.1:8080/?design_review=student_progress__chain_warning",
       "file": "design-review/captures/student_progress/chain_warning.png"
+    },
+    {
+      "key": "student_progress__empty",
+      "url": "http://127.0.0.1:8080/?design_review=student_progress__empty",
+      "file": "design-review/captures/student_progress/empty.png"
+    },
+    {
+      "key": "student_training__empty",
+      "url": "http://127.0.0.1:8080/?design_review=student_training__empty",
+      "file": "design-review/captures/student_training/empty.png"
+    },
+    {
+      "key": "student_training__feed",
+      "url": "http://127.0.0.1:8080/?design_review=student_training__feed",
+      "file": "design-review/captures/student_training/feed.png"
     }
   ]
 }

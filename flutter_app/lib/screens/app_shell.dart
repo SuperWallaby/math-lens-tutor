@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/app_models.dart';
 import '../services/api_client.dart';
@@ -14,6 +15,13 @@ import 'student_progress_screen.dart';
 import 'student_training_screen.dart';
 import 'teacher_screens.dart';
 import 'upload_screen.dart';
+import '../theme/app_icons.dart';
+import '../widgets/page_stage.dart';
+
+/// 학부모·교사가 아니면 역할이 비어 있어도 학생 탭을 쓴다(`_tabsFor`의 `default:`).
+/// 카메라·배지·새로고침도 같은 기준이어야 학생 탭에서 사진을 올릴 수 있다.
+bool _isStudentShell(AppUserRole? role) =>
+    role != AppUserRole.parent && role != AppUserRole.teacher;
 
 class AppShell extends StatefulWidget {
   const AppShell({
@@ -36,8 +44,8 @@ class _AppShellState extends State<AppShell> {
   final _studentProgressKey = GlobalKey<StudentProgressScreenState>();
 
   static const _studentHomeTabIndex = 0;
-  static const _studentTrainingTabIndex = 2;
-  static const _studentProgressTabIndex = 3;
+  static const _studentTrainingTabIndex = 1;
+  static const _studentProgressTabIndex = 2;
 
   /// 하단 네비 맞춤훈련 탭 배지 — 준비된 맞춤 문제 수. 탭을 한 번 열면 사라진다.
   int _trainingBadgeCount = 0;
@@ -53,7 +61,7 @@ class _AppShellState extends State<AppShell> {
         widget.apiClient.getLearningProfile(
           scope: LearningProfileScope.summary,
         );
-        if (user.role == AppUserRole.student) {
+        if (_isStudentShell(user.role)) {
           _loadTrainingBadge();
         }
       }
@@ -71,6 +79,18 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
+  /// 가운데 카메라: 업로드 흐름을 전체 화면으로 연다(탭 전환이 아니다).
+  Future<void> _openUpload() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => UploadScreen(apiClient: widget.apiClient),
+      ),
+    );
+    if (!mounted) return;
+    _studentHubKey.currentState?.refreshFromTab(forceRefresh: true);
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -83,6 +103,7 @@ class _AppShellState extends State<AppShell> {
           );
         }
 
+        final isStudentShell = _isStudentShell(user.role);
         final tabs = _tabsFor(user.role);
         final safeIndex = _index.clamp(0, tabs.length - 1);
         if (safeIndex != _index) {
@@ -92,49 +113,58 @@ class _AppShellState extends State<AppShell> {
         }
 
         return Scaffold(
+          extendBody: true,
           backgroundColor: Colors.transparent,
-          body: GlassAtmosphere(
-            child: IndexedStack(
-              index: safeIndex,
-              children: tabs.map((tab) => tab.screen).toList(),
+          // 기본은 검정 상태바 글자. 무대가 있는 탭만 무대 위에서 흰색으로 바꾼다
+          // (무대 없는 탭으로 돌아왔을 때 흰 글자가 남지 않게).
+          body: AnnotatedRegion<SystemUiOverlayStyle>(
+            value: kStatusBarOnFog,
+            child: GlassAtmosphere(
+              child: IndexedStack(
+                index: safeIndex,
+                children: tabs.map((tab) => tab.screen).toList(),
+              ),
             ),
           ),
           bottomNavigationBar: GlassTabBar(
             labels: [for (final tab in tabs) tab.label],
             icons: [for (final tab in tabs) tab.icon],
+            selectedIcons: [for (final tab in tabs) tab.selectedIcon],
             selectedIndex: safeIndex,
-            badgeIndex: user.role == AppUserRole.student
-                ? _studentTrainingTabIndex
-                : null,
-            badgeCount: _showTrainingBadge(user.role, _studentTrainingTabIndex)
+            onCenterAction: isStudentShell ? _openUpload : null,
+            badgeIndex: isStudentShell ? _studentTrainingTabIndex : null,
+            badgeCount:
+                _showTrainingBadge(isStudentShell, _studentTrainingTabIndex)
                 ? _trainingBadgeCount
                 : 0,
-            onSelected: (value) {
-              setState(() => _index = value);
-              if (user.role == AppUserRole.student) {
-                if (value == _studentHomeTabIndex) {
-                  _studentHubKey.currentState?.refreshFromTab();
-                } else if (value == _studentTrainingTabIndex) {
-                  _studentTrainingKey.currentState?.refreshFromTab();
-                  if (_trainingBadgeCount > 0 || !_trainingTabSeen) {
-                    setState(() {
-                      _trainingBadgeCount = 0;
-                      _trainingTabSeen = true;
-                    });
-                  }
-                } else if (value == _studentProgressTabIndex) {
-                  _studentProgressKey.currentState?.refreshFromTab();
-                }
-              }
-            },
+            onSelected: (value) => _selectTab(value, isStudentShell),
           ),
         );
       },
     );
   }
 
-  bool _showTrainingBadge(AppUserRole? role, int tabIndex) {
-    return role == AppUserRole.student &&
+  /// 탭을 바꾸고, 학생 탭이면 그 탭의 데이터를 새로 고친다.
+  void _selectTab(int value, bool isStudentShell) {
+    setState(() => _index = value);
+    if (!isStudentShell) return;
+    if (value == _studentHomeTabIndex) {
+      _studentHubKey.currentState?.refreshFromTab();
+    } else if (value == _studentTrainingTabIndex) {
+      _studentTrainingKey.currentState?.refreshFromTab();
+      if (_trainingBadgeCount > 0 || !_trainingTabSeen) {
+        setState(() {
+          _trainingBadgeCount = 0;
+          _trainingTabSeen = true;
+        });
+      }
+    } else if (value == _studentProgressTabIndex) {
+      _studentProgressKey.currentState?.refreshFromTab();
+    }
+  }
+
+  bool _showTrainingBadge(bool isStudentShell, int tabIndex) {
+    return isStudentShell &&
         tabIndex == _studentTrainingTabIndex &&
         !_trainingTabSeen &&
         _trainingBadgeCount > 0;
@@ -146,26 +176,26 @@ class _AppShellState extends State<AppShell> {
         return [
           _ShellTab(
             label: '홈',
-            icon: Icons.home_outlined,
-            selectedIcon: Icons.home_rounded,
+            icon: AppIcons.home,
+            selectedIcon: AppIcons.homeFill,
             screen: ParentHomeScreen(apiClient: widget.apiClient),
           ),
           _ShellTab(
             label: '설명',
-            icon: Icons.menu_book_outlined,
-            selectedIcon: Icons.menu_book_rounded,
+            icon: AppIcons.book,
+            selectedIcon: AppIcons.bookFill,
             screen: ParentExplainScreen(apiClient: widget.apiClient),
           ),
           _ShellTab(
             label: '이번 주',
-            icon: Icons.task_alt_outlined,
-            selectedIcon: Icons.task_alt_rounded,
+            icon: AppIcons.week,
+            selectedIcon: AppIcons.weekFill,
             screen: ParentReportScreen(apiClient: widget.apiClient),
           ),
           _ShellTab(
             label: '진도',
-            icon: Icons.route_outlined,
-            selectedIcon: Icons.route_rounded,
+            icon: AppIcons.route,
+            selectedIcon: AppIcons.routeFill,
             screen: StudentProgressScreen(
               apiClient: widget.apiClient,
               viewAsGuardian: true,
@@ -173,8 +203,8 @@ class _AppShellState extends State<AppShell> {
           ),
           _ShellTab(
             label: '설정',
-            icon: Icons.settings_outlined,
-            selectedIcon: Icons.settings_rounded,
+            icon: AppIcons.settings,
+            selectedIcon: AppIcons.settingsFill,
             screen: SettingsScreen(
               apiClient: widget.apiClient,
               oauthService: widget.oauthService,
@@ -185,26 +215,26 @@ class _AppShellState extends State<AppShell> {
         return [
           _ShellTab(
             label: '홈',
-            icon: Icons.home_outlined,
-            selectedIcon: Icons.home_rounded,
+            icon: AppIcons.home,
+            selectedIcon: AppIcons.homeFill,
             screen: TeacherHomeScreen(apiClient: widget.apiClient),
           ),
           _ShellTab(
             label: '학생',
-            icon: Icons.person_outline_rounded,
-            selectedIcon: Icons.person_rounded,
+            icon: AppIcons.person,
+            selectedIcon: AppIcons.personFill,
             screen: TeacherStudentDetailScreen(apiClient: widget.apiClient),
           ),
           _ShellTab(
             label: '반진도',
-            icon: Icons.groups_outlined,
-            selectedIcon: Icons.groups_rounded,
+            icon: AppIcons.group,
+            selectedIcon: AppIcons.groupFill,
             screen: TeacherClassProgressScreen(apiClient: widget.apiClient),
           ),
           _ShellTab(
             label: '설정',
-            icon: Icons.settings_outlined,
-            selectedIcon: Icons.settings_rounded,
+            icon: AppIcons.settings,
+            selectedIcon: AppIcons.settingsFill,
             screen: SettingsScreen(
               apiClient: widget.apiClient,
               oauthService: widget.oauthService,
@@ -216,28 +246,19 @@ class _AppShellState extends State<AppShell> {
         return [
           _ShellTab(
             label: '홈',
-            icon: Icons.home_outlined,
-            selectedIcon: Icons.home_rounded,
+            icon: AppIcons.home,
+            selectedIcon: AppIcons.homeFill,
             screen: StudentHubScreen(
               key: _studentHubKey,
               apiClient: widget.apiClient,
               oauthService: widget.oauthService,
-              matchPinPreview: true,
-            ),
-          ),
-          _ShellTab(
-            label: '업로드',
-            icon: Icons.photo_camera_outlined,
-            selectedIcon: Icons.photo_camera_outlined,
-            screen: UploadScreen(
-              apiClient: widget.apiClient,
-              embeddedInShell: true,
+              onOpenTraining: () => _selectTab(_studentTrainingTabIndex, true),
             ),
           ),
           _ShellTab(
             label: '훈련',
-            icon: Icons.edit_note_outlined,
-            selectedIcon: Icons.edit_note_rounded,
+            icon: AppIcons.training,
+            selectedIcon: AppIcons.trainingFill,
             screen: StudentTrainingScreen(
               key: _studentTrainingKey,
               apiClient: widget.apiClient,
@@ -245,8 +266,8 @@ class _AppShellState extends State<AppShell> {
           ),
           _ShellTab(
             label: '성장',
-            icon: Icons.menu_book_outlined,
-            selectedIcon: Icons.menu_book_rounded,
+            icon: AppIcons.growth,
+            selectedIcon: AppIcons.growthFill,
             screen: StudentProgressScreen(
               key: _studentProgressKey,
               apiClient: widget.apiClient,
@@ -254,8 +275,8 @@ class _AppShellState extends State<AppShell> {
           ),
           _ShellTab(
             label: '설정',
-            icon: Icons.settings_outlined,
-            selectedIcon: Icons.settings_rounded,
+            icon: AppIcons.settings,
+            selectedIcon: AppIcons.settingsFill,
             screen: SettingsScreen(
               apiClient: widget.apiClient,
               oauthService: widget.oauthService,
